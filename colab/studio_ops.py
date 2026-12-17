@@ -300,12 +300,12 @@ def _ensure_hunyuan3d(model_id: str):
     import torch
 
     core_pkgs = [
-        "huggingface_hub",
+        "huggingface_hub<1.0",
         "trimesh",
         "pymeshlab",
         "rembg",
         "onnxruntime",
-        "diffusers",
+        "diffusers==0.31.0",
         "transformers==4.46.3",
         "accelerate",
         "einops",
@@ -317,7 +317,7 @@ def _ensure_hunyuan3d(model_id: str):
         "timm",
     ]
     pip_ensure(*core_pkgs)
-    for mod_prefix in ("transformers", "hy3dgen"):
+    for mod_prefix in ("huggingface_hub", "diffusers", "transformers", "hy3dgen"):
         for k in list(sys.modules):
             if k == mod_prefix or k.startswith(mod_prefix + "."):
                 del sys.modules[k]
