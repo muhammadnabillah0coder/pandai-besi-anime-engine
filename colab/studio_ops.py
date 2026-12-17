@@ -306,7 +306,7 @@ def _ensure_hunyuan3d(model_id: str):
         "rembg",
         "onnxruntime",
         "diffusers",
-        "transformers",
+        "transformers==4.46.3",
         "accelerate",
         "einops",
         "omegaconf",
@@ -317,6 +317,10 @@ def _ensure_hunyuan3d(model_id: str):
         "timm",
     ]
     pip_ensure(*core_pkgs)
+    for mod_prefix in ("transformers", "hy3dgen"):
+        for k in list(sys.modules):
+            if k == mod_prefix or k.startswith(mod_prefix + "."):
+                del sys.modules[k]
     for opt in ("fast-simplification",):
         try:
             pip_ensure(opt)
