@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pandai Besi Anime Engine — Hybrid 2.5D Cel-Satsuei</title>
+  <style>
+    :root {
+      --bg-main: #12141a;   /* 60% */
+      --bg-panel: #1c202a;  /* 30% */
+      --border: #2b3140;
+      --text: #e6e9f0;
+      --muted: #8b93a7;
+      --accent: #f59e0b;    /* 10% Forge Gold */
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg-main);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+    #app { display: flex; width: 100vw; height: 100vh; }
+    #sidebar {
+      width: 300px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    h1 { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .card {
+      background: rgba(18, 20, 26, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    select, button {
+      background: #272d3b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+    .row { display: flex; gap: 8px; }
+    .row > button { flex: 1; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .meta { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+    #stage-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-main);
+      padding: 16px;
+    }
+    #stage-canvas {
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    }
+    body.render-mode #stage-wrap { padding: 0; }
+    body.render-mode #stage-canvas { width: 1920px; height: 1080px; max-width: none; max-height: none; box-shadow: none; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div>
+        <h1>Pandai Besi Anime Engine</h1>
+        <div class="sub">Hybrid 2.5D Cel-Satsuei · Preview Mode</div>
+      </div>
+
+      <div class="card">
+        <label class="sub" for="cut-select">Pilih Cut Pilot Act 5</label>
+        <select id="cut-select"></select>
+        <button id="btn-play" class="primary">Play 24fps</button>
+        <div class="row">
+          <button id="btn-prev">-1 Frame</button>
+          <button id="btn-next">+1 Frame</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="frame-label" class="meta">Cut 001 — Frame 0</div>
+        <input id="frame-scrubber" type="range" min="0" max="71" value="0" />
+        <div id="meta-label" class="meta">FOV 26° | charFps 8</div>
+      </div>
+
+      <div class="card">
+        <div class="sub">Render final 1080p 24fps dijalankan di GitHub Actions agar RAM/CPU laptop tetap ringan.</div>
+      </div>
+    </aside>
+
+    <main id="stage-wrap">
+      <canvas id="stage-canvas"></canvas>
+    </main>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+{
+  "episode": "act5-pilot",
+  "title": "Pandai Besi Peringkat-F — Pilot Act 5 (A5_S08 + A5_S09)",
+  "masterResolution": [
+    1920,
+    1080
+  ],
+  "masterFps": 24,
+  "shots": [
+    {
+      "cut": "001",
+      "sourceId": "A5_S08",
+      "durationSec": 3,
+      "totalFrames": 72,
+      "size": "medium_close",
+      "fov": 26,
+      "charFps": 8,
+      "isSakuga": false,
+      "kaelenMode": "dialogue",
+      "colorPreset": "morning_plaza_tension",
+      "camera": {
+        "type": "pan_right",
+        "from": [
+          -0.32,
+          1.65,
+          5.15
+        ],
+        "to": [
+          0.12,
+          1.72,
+          4.95
+        ],
+        "lookFrom": [
+          0.05,
+          1.55,
+          0
+        ],
+        "lookTo": [
+          0.22,
+          1.62,
+          0
+        ]
+      },
+      "kaelenKeys": [
+        {
+          "t": 0,
+          "x": -0.55,
+          "y": 0.2,
+          "z": 0.15,
+          "rotZ": 0,
+          "scaleX": 1,
+          "scaleY": 1
+        },
+        {
+          "t": 1.5,
+          "x": -0.53,
+          "y": 0.22,
+          "z": 0.15,
+          "rotZ": -0.015,
+          "scaleX": 1,
+          "scaleY": 1.01
+        },
+        {
+          "t": 3,
+          "x": -0.55,
+          "y": 0.2,
+          "z": 0.15,
+          "rotZ": 0,
+          "scaleX": 1,
+          "scaleY": 1
+        }
+      ],
+      "golemKeys": [
+        {
+          "t": 0,
+          "x": 1.65,
+          "y": -0.15,
+          "z": -1.35,
+          "rotY": -0.35,
+          "scaleX": 0.92
+        },
+        {
+          "t": 3,
+          "x": 1.62,
+          "y": -0.12,
+          "z": -1.35,
+          "rotY": -0.32,
+          "scaleX": 0.92
+        }
+      ],
+      "lipTrack": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        1,
+        1,
+        2,
+        0,
+        2,
+        2,
+        2,
+        1,
+        0,
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dialogue": "Ketemu... titik las terlemah di sendi bahumu!",
+      "audioVoice": "assets/audio/vo_A5_S08.wav",
+      "notes": "Cut dialog 2.5D hemat (on threes = 8 fps), kamera pan mulus 24 fps, lip-sync 3 bentuk mulut diskrit"
+    },
+    {
+      "cut": "002",
+      "sourceId": "A5_S09",
+      "durationSec": 3,
+      "totalFrames": 72,
+      "size": "medium_wide",
+      "fov": 24,
+      "charFps": 24,
+      "isSakuga": true,
+      "kaelenMode": "action",
+      "colorPreset": "forge_impact_flash",
+      "camera": {
+        "type": "push_in_shake",
+        "from": [
+          -0.35,
+          1.95,
+          9.2
+        ],
+        "to": [
+          0.15,
+          2.25,
+          7.6
+        ],
+        "lookFrom": [
+          0.3,
+          1.9,
+          -0.3
+        ],
+        "lookTo": [
+          0.85,
+          2.35,
+          -0.4
+        ],
+        "shake": {
+          "startFrame": 34,
+          "endFrame": 42,
+          "amplitude": 0.16
+        }
+      },
+      "hitstop": {
+        "startFrame": 34,
+        "endFrame": 37
+      },
+      "smearFrames": [
+        31,
+        32,
+        33
+      ],
+      "impactFlash": {
+        "startFrame": 34,
+        "peak": 0.62,
+        "location": [
+          1.05,
+          2.55,
+          0.1
+        ]
+      },
+      "kaelenKeys": [
+        {
+          "t": 0,
+          "x": -1.75,
+          "y": 0.15,
+          "z": 0.25,
+          "rotZ": 0.02,
+          "scaleX": 1,
+          "scaleY": 1
+        },
+        {
+          "t": 0.75,
+          "x": -1.9,
+          "y": 0.02,
+          "z": 0.25,
+          "rotZ": 0.1,
+          "scaleX": 1.06,
+          "scaleY": 0.88,
+          "ease": "easeOut"
+        },
+        {
+          "t": 1.25,
+          "x": -0.35,
+          "y": 1.55,
+          "z": 0.15,
+          "rotZ": -0.18,
+          "scaleX": 0.96,
+          "scaleY": 1.08,
+          "ease": "easeIn"
+        },
+        {
+          "t": 1.42,
+          "x": 0.55,
+          "y": 1.85,
+          "z": 0.12,
+          "rotZ": -0.26,
+          "scaleX": 1.02,
+          "scaleY": 1.02,
+          "ease": "snap"
+        },
+        {
+          "t": 2.25,
+          "x": -0.85,
+          "y": 0.25,
+          "z": 0.22,
+          "rotZ": 0.04,
+          "scaleX": 1.04,
+          "scaleY": 0.94,
+          "ease": "easeOut"
+        },
+        {
+          "t": 3,
+          "x": -0.95,
+          "y": 0.15,
+          "z": 0.22,
+          "rotZ": 0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "ease": "easeOut"
+        }
+      ],
+      "golemKeys": [
+        {
+          "t": 0,
+          "x": 1.35,
+          "y": 0,
+          "z": -0.55,
+          "rotY": -0.32,
+          "rotZ": 0,
+          "scaleX": 1
+        },
+        {
+          "t": 1.42,
+          "x": 1.35,
+          "y": 0,
+          "z": -0.55,
+          "rotY": -0.32,
+          "rotZ": 0,
+          "scaleX": 1
+        },
+        {
+          "t": 1.75,
+          "x": 1.78,
+          "y": 0.02,
+          "z": -0.75,
+          "rotY": -0.22,
+          "rotZ": -0.12,
+          "scaleX": 1,
+          "ease": "easeOut"
+        },
+        {
+          "t": 3,
+          "x": 1.88,
+          "y": 0,
+          "z": -0.8,
+          "rotY": -0.26,
+          "rotZ": -0.06,
+          "scaleX": 1,
+          "ease": "easeOut"
+        }
+      ],
+      "dialogue": "",
+      "sfx": [
+        "assets/audio/sfx_impact.wav"
+      ],
+      "notes": "Satu-satunya shot sakuga: antisipasi frame 1-30, smear 31-33, hitstop 34-37, flash 2 frame, shake terseed 34-42"
+    }
+  ]
+}

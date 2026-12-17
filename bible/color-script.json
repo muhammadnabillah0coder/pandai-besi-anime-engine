@@ -1,0 +1,27 @@
+{
+  "version": "1.0.0",
+  "presets": {
+    "morning_plaza_tension": {
+      "ambientTint": "#52433B",
+      "tintStrength": 0.12,
+      "sunDir": [-0.55, 0.68, 0.48],
+      "rimHex": "#FFE0A3",
+      "bloomThreshold": 0.82,
+      "bloomStrength": 0.22,
+      "bloomRadius": 0.55,
+      "grainAmount": 0.024,
+      "vignetteStrength": 0.18
+    },
+    "forge_impact_flash": {
+      "ambientTint": "#6B4A2E",
+      "tintStrength": 0.16,
+      "sunDir": [-0.45, 0.72, 0.52],
+      "rimHex": "#FFC45C",
+      "bloomThreshold": 0.78,
+      "bloomStrength": 0.28,
+      "bloomRadius": 0.65,
+      "grainAmount": 0.026,
+      "vignetteStrength": 0.22
+    }
+  }
+}

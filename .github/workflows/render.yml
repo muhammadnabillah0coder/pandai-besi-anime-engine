@@ -1,0 +1,50 @@
+name: render
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "shots/**"
+      - "bible/**"
+      - "assets/**"
+      - "src/**"
+      - "scripts/**"
+      - ".github/workflows/render.yml"
+
+jobs:
+  render-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run qc
+      - run: npm run build
+      - name: Render 1080p 24fps PNG sequence & verify determinism
+        run: npm run render -- --verify-determinism
+      - name: Mux 1080p MP4 (-14 LUFS) & QC Contact Sheet
+        run: npm run mux
+      - name: Verify MP4 specs via ffprobe & ebur128
+        run: |
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/pilot_1080p.mp4
+          ffmpeg -nostats -i out/pilot_1080p.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | grep -E "Summary:|I:|LRA:|Peak:" | tail -n 6
+      - name: Upload rendered MP4 & QC sheet artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-mp4
+          path: |
+            out/pilot_1080p.mp4
+            out/pilot_8frame_qc.jpg
+          retention-days: 7

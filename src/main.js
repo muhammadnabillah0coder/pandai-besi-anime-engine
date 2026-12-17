@@ -1,0 +1,114 @@
+import { createAnimeEngine } from './core/director.js';
+import { attachFrameApi } from './export/frame-api.js';
+import shotlist from '../shots/act5-pilot.shotlist.json';
+import palette from '../bible/palette-tokens.json';
+import colorScript from '../bible/color-script.json';
+
+const params = new URLSearchParams(window.location.search);
+const isRenderMode = params.get('render') === '1';
+
+const appEl = document.getElementById('app');
+const canvas = document.getElementById('stage-canvas');
+const sidebarEl = document.getElementById('sidebar');
+const cutSelect = document.getElementById('cut-select');
+const scrubber = document.getElementById('frame-scrubber');
+const frameLabel = document.getElementById('frame-label');
+const metaLabel = document.getElementById('meta-label');
+const btnPlay = document.getElementById('btn-play');
+const btnPrev = document.getElementById('btn-prev');
+const btnNext = document.getElementById('btn-next');
+
+async function boot() {
+  if (isRenderMode) {
+    document.body.classList.add('render-mode');
+    if (sidebarEl) sidebarEl.style.display = 'none';
+  }
+
+  const renderW = isRenderMode ? shotlist.masterResolution[0] : 1280;
+  const renderH = isRenderMode ? shotlist.masterResolution[1] : 720;
+
+  const engine = await createAnimeEngine({
+    canvas,
+    width: renderW,
+    height: renderH,
+    shotlist,
+    palette,
+    colorScript,
+    assetBase: './',
+  });
+
+  attachFrameApi(engine);
+
+  let activeCutIdx = 0;
+  let activeFrame = 0;
+  let playing = false;
+  let playHandle = null;
+
+  function currentShot() {
+    return shotlist.shots[activeCutIdx];
+  }
+
+  function drawCurrent() {
+    const shot = currentShot();
+    const res = engine.renderFrame(shot.cut, activeFrame);
+    if (!isRenderMode && frameLabel && metaLabel && scrubber) {
+      scrubber.max = String(shot.totalFrames - 1);
+      scrubber.value = String(activeFrame);
+      frameLabel.textContent = `Cut ${shot.cut} — Frame ${activeFrame}/${shot.totalFrames - 1} (${res.tCam.toFixed(2)}s)`;
+      metaLabel.textContent = `FOV ${shot.fov}° | charFps ${shot.charFps} | tChar ${res.tChar.toFixed(2)}s${shot.isSakuga ? ' | SAKUGA' : ''}`;
+    }
+  }
+
+  if (!isRenderMode && cutSelect) {
+    shotlist.shots.forEach((s, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `Cut ${s.cut} (${s.durationSec}s, ${s.charFps}fps${s.isSakuga ? ' ★' : ''})`;
+      cutSelect.appendChild(opt);
+    });
+
+    cutSelect.addEventListener('change', () => {
+      activeCutIdx = Number(cutSelect.value);
+      activeFrame = 0;
+      drawCurrent();
+    });
+
+    scrubber.addEventListener('input', () => {
+      activeFrame = Number(scrubber.value);
+      drawCurrent();
+    });
+
+    btnPrev.addEventListener('click', () => {
+      activeFrame = Math.max(0, activeFrame - 1);
+      drawCurrent();
+    });
+
+    btnNext.addEventListener('click', () => {
+      activeFrame = Math.min(currentShot().totalFrames - 1, activeFrame + 1);
+      drawCurrent();
+    });
+
+    btnPlay.addEventListener('click', () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? 'Pause' : 'Play 24fps';
+      if (!playing) {
+        clearInterval(playHandle);
+        return;
+      }
+      playHandle = setInterval(() => {
+        activeFrame += 1;
+        if (activeFrame >= currentShot().totalFrames) {
+          activeCutIdx = (activeCutIdx + 1) % shotlist.shots.length;
+          cutSelect.value = String(activeCutIdx);
+          activeFrame = 0;
+        }
+        drawCurrent();
+      }, 1000 / 24);
+    });
+  }
+
+  drawCurrent();
+  if (appEl) appEl.dataset.ready = 'true';
+}
+
+boot();

@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "series": "Pandai Besi Peringkat-F — Palu Karat di Lantai Nol",
+  "rules": {
+    "forbidPureBlackOutline": true,
+    "skinOutlineHex": "#2C201D",
+    "costumeOutlineHex": "#262936",
+    "maxSakugaRatio": 0.5
+  },
+  "characters": {
+    "kaelen": {
+      "skinBase": "#F3D7C3",
+      "skinShadow": "#C7947E",
+      "hairBase": "#3A2B24",
+      "hairShadow": "#231915",
+      "tunicBase": "#EAE2D3",
+      "tunicShadow": "#B9AC9A",
+      "apronBase": "#5D3E2D",
+      "apronShadow": "#392419",
+      "rimHex": "#FFE6C7",
+      "lineSkin": "#2C201D",
+      "lineCostume": "#262936"
+    },
+    "iron_golem": {
+      "armorBase": "#616C7E",
+      "armorShadow": "#353B4C",
+      "stoneBase": "#7B7872",
+      "stoneShadow": "#4A4745",
+      "coreGlow": "#FF981A",
+      "rimHex": "#FFD28E",
+      "lineArmor": "#262936"
+    }
+  }
+}

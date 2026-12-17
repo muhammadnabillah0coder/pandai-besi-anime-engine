@@ -1,0 +1,26 @@
+{
+  "name": "pandai-besi-anime-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hybrid 2.5D Cel-Satsuei Three.js Anime Engine — lightweight local preview, deterministic 1080p 24fps rendering in GitHub Actions",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "qc": "node scripts/qc.mjs shots/act5-pilot.shotlist.json",
+    "liptrack": "node scripts/build-liptrack.mjs",
+    "render": "node scripts/render-cli.mjs",
+    "mux": "node scripts/mux.mjs"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.1.5",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.8"
+  }
+}
