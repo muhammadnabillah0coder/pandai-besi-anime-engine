@@ -195,35 +195,48 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
     bone: b,
     pos: b.position.clone(),
     quat: b.quaternion.clone(),
+    scale: b.scale.clone(),
   }));
 
   function resetSkeletonPose() {
     for (const r of restPose) {
       r.bone.position.copy(r.pos);
       r.bone.quaternion.copy(r.quat);
+      r.bone.scale.copy(r.scale);
     }
   }
 
-  const mixer = new THREE.AnimationMixer(rootBone);
-  const clipCache = new Map([[bvhUrl, res.clip]]);
-  let activeClip = res.clip;
-  let activeAction = mixer.clipAction(activeClip);
-  activeAction.play();
+  function compileClipEntry(clip) {
+    const evaluators = [];
+    for (const track of clip.tracks) {
+      const dotIdx = track.name.lastIndexOf('.');
+      if (dotIdx <= 0) continue;
+      const prop = track.name.slice(dotIdx + 1);
+      if (prop !== 'position' && prop !== 'quaternion') continue;
+      const rawTarget = track.name.slice(0, dotIdx);
+      const bracketMatch = rawTarget.match(/\.?bones\[(.+)\]$/);
+      const boneName = bracketMatch ? bracketMatch[1] : rawTarget;
+      const bone = byName.get(boneName);
+      if (!bone) continue;
+      evaluators.push({ bone, prop, interpolant: track.createInterpolant() });
+    }
+    return { clip, evaluators };
+  }
+
+  const clipCache = new Map([[bvhUrl, compileClipEntry(res.clip)]]);
+  let activeEntry = clipCache.get(bvhUrl);
 
   async function loadMotion(nextUrl) {
     if (!nextUrl) return;
-    let nextClip = clipCache.get(nextUrl);
-    if (!nextClip) {
+    let entry = clipCache.get(nextUrl);
+    if (!entry) {
       const nextRes = await loader.loadAsync(nextUrl);
-      nextClip = nextRes.clip;
-      clipCache.set(nextUrl, nextClip);
+      entry = compileClipEntry(nextRes.clip);
+      clipCache.set(nextUrl, entry);
     }
-    if (nextClip !== activeClip) {
-      mixer.stopAllAction();
+    if (entry !== activeEntry) {
       resetSkeletonPose();
-      activeClip = nextClip;
-      activeAction = mixer.clipAction(activeClip).reset();
-      activeAction.play();
+      activeEntry = entry;
     }
   }
 
@@ -231,21 +244,18 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
     root,
     celMats,
     get duration() {
-      return activeClip.duration;
+      return activeEntry.clip.duration;
     },
     preloadMotion: async (nextUrl) => {
       if (!nextUrl || clipCache.has(nextUrl)) return;
       const nextRes = await loader.loadAsync(nextUrl);
-      clipCache.set(nextUrl, nextRes.clip);
+      clipCache.set(nextUrl, compileClipEntry(nextRes.clip));
     },
     setMotionSync(nextUrl) {
-      const nextClip = clipCache.get(nextUrl);
-      if (nextClip && nextClip !== activeClip) {
-        mixer.stopAllAction();
+      const entry = clipCache.get(nextUrl);
+      if (entry && entry !== activeEntry) {
         resetSkeletonPose();
-        activeClip = nextClip;
-        activeAction = mixer.clipAction(activeClip).reset();
-        activeAction.play();
+        activeEntry = entry;
       }
     },
     loadMotion,
@@ -253,16 +263,22 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
       if (shieldGroup) shieldGroup.visible = Boolean(visible);
     },
     seek(tChar) {
-      const wrapped = activeClip.duration > 0 ? tChar % activeClip.duration : 0;
+      const wrapped = activeEntry.clip.duration > 0 ? tChar % activeEntry.clip.duration : 0;
       resetSkeletonPose();
-      activeAction.reset();
-      activeAction.play();
-      mixer.setTime(wrapped);
+      for (const ev of activeEntry.evaluators) {
+        const val = ev.interpolant.evaluate(wrapped);
+        if (ev.prop === 'position') {
+          ev.bone.position.set(val[0], val[1], val[2]);
+        } else {
+          ev.bone.quaternion.set(val[0], val[1], val[2], val[3]);
+        }
+      }
       // Cancel BVHLoader's OFFSET + Yposition double height & keep lateral drift framed
       if (restOffsetY > 0.05) {
         rootBone.position.y -= restOffsetY;
       }
       rootBone.position.x = THREE.MathUtils.clamp(rootBone.position.x * 0.35, -0.35, 0.35);
+      root.updateMatrixWorld(true);
     },
     setLightDir(dir) {
       for (const m of celMats) m.uniforms.uLightDir.value.set(...dir).normalize();
