@@ -30,15 +30,20 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - run: npm test
-      - run: npm run qc
+      - run: npm run qc && node scripts/qc.mjs shots/ep01-showcase.shotlist.json
       - run: npm run build
-      - name: Render 1080p 24fps PNG sequence & verify determinism
+      - name: Render Pilot 1080p 24fps PNG sequence & verify determinism
         run: npm run render -- --verify-determinism
-      - name: Mux 1080p MP4 (-14 LUFS) & QC Contact Sheet
+      - name: Mux Pilot 1080p MP4 (-14 LUFS) & QC Contact Sheet
         run: npm run mux
+      - name: Render Episode 1 Showcase 1080p 24fps (4 Stages, 7 3D Props, 4 BVH)
+        run: npm run render -- --shotlist showcase --framesDir frames_showcase --verify-determinism
+      - name: Mux Episode 1 Showcase MP4 & QC Sheet
+        run: npm run mux -- --framesDir frames_showcase --out out/ep01_showcase_1080p.mp4 --sheet out/ep01_showcase_8frame_qc.jpg --picks 12,36,68,116,132,165,167,220
       - name: Verify MP4 specs via ffprobe & ebur128
         run: |
           ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/pilot_1080p.mp4
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/ep01_showcase_1080p.mp4
           ffmpeg -nostats -i out/pilot_1080p.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | grep -E "Summary:|I:|LRA:|Peak:" | tail -n 6
       - name: Upload rendered MP4 & QC sheet artifact
         uses: actions/upload-artifact@v4
@@ -47,4 +52,6 @@ jobs:
           path: |
             out/pilot_1080p.mp4
             out/pilot_8frame_qc.jpg
+            out/ep01_showcase_1080p.mp4
+            out/ep01_showcase_8frame_qc.jpg
           retention-days: 7

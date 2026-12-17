@@ -153,13 +153,31 @@ export async function createAnimeEngine({
 
   const camera = new THREE.PerspectiveCamera(24, width / height, 0.1, 80);
 
-  // 1. Multi-plane Bijutsu Stage (Plaza)
-  const bijutsu = await createBijutsuStage([
+  // 1. Multi-plane Bijutsu Stages (Plaza default + Guild Hall / Smithy / Street)
+  const plazaStage = await createBijutsuStage([
     { name: 'sky', url: `${assetBase}bijutsu/plaza/sky.webp`, x: 0, y: 2.8, z: -7.5, width: 14.5, height: 8.2, renderOrder: 0 },
     { name: 'mid', url: `${assetBase}bijutsu/plaza/mid.webp`, x: 0, y: 2.0, z: -2.2, width: 10.5, height: 4.9, renderOrder: 1 },
     { name: 'fg', url: `${assetBase}bijutsu/plaza/fg.png`, x: 0, y: 1.8, z: 2.0, width: 5.4, height: 3.1, transparent: true, opacity: 0.72, renderOrder: 28 },
   ]);
-  scene.add(bijutsu);
+  scene.add(plazaStage);
+
+  const stageGroups = new Map([['plaza', plazaStage]]);
+  const EXTRA_STAGE_SPECS = {
+    guild_hall: `${assetBase}bijutsu/guild_hall/mid.webp`,
+    smithy: `${assetBase}bijutsu/smithy/mid.webp`,
+    street: `${assetBase}bijutsu/street/mid.webp`,
+  };
+  async function ensureStage(stageId) {
+    if (!stageId || stageGroups.has(stageId)) return;
+    const url = EXTRA_STAGE_SPECS[stageId];
+    if (!url) return;
+    const st = await createBijutsuStage([
+      { name: `${stageId}_bg`, url, x: 0, y: 1.9, z: -2.6, width: 11.8, height: 6.64, renderOrder: 0 },
+    ]);
+    st.visible = false;
+    scene.add(st);
+    stageGroups.set(stageId, st);
+  }
 
   // 2. 3D Cel-Shaded Iron Golem Prop + Colored Outline (#262936, NOT #000000)
   const gltfLoader = new GLTFLoader();
@@ -238,6 +256,81 @@ export async function createAnimeEngine({
     bvhRigActor = null;
   }
 
+  // 3C. Secondary 2D Character Cast Cutouts & Stage 3D Prop Library (lazy-cached by shotlist)
+  const CAST_URLS = {
+    elara_front: `${assetBase}settei/elara/front_cutout.png`,
+    elara_34: `${assetBase}settei/elara/three_quarter_cutout.png`,
+    vargas_front: `${assetBase}settei/vargas/front_cutout.png`,
+    vargas_34: `${assetBase}settei/vargas/three_quarter_cutout.png`,
+    kaelen_front: `${assetBase}settei/kaelen/front_cutout.png`,
+    kaelen_34: `${assetBase}settei/kaelen/three_quarter_cutout.png`,
+    kaelen_bust: `${assetBase}settei/kaelen/bust_cutout.png`,
+  };
+  const castSprites = new Map();
+  const texLoader = new THREE.TextureLoader();
+
+  async function ensureCast(id) {
+    if (!id || castSprites.has(id) || !CAST_URLS[id]) return;
+    const tex = await texLoader.loadAsync(CAST_URLS[id]);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 2.3),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthWrite: true, side: THREE.DoubleSide })
+    );
+    mesh.name = `Cast_${id}`;
+    mesh.renderOrder = 14;
+    mesh.visible = false;
+    scene.add(mesh);
+    castSprites.set(id, mesh);
+  }
+
+  const PROP_PALETTES = {
+    guild_shield: { base: '#7B5434', shadow: '#4B3222', rim: '#FFE0A3', line: '#2C201D' },
+    smithy_anvil: { base: '#5E6673', shadow: '#2E3440', rim: '#FFD28E', line: '#262936' },
+    father_sword: { base: '#C8D2DE', shadow: '#6E7A8E', rim: '#FFE7A8', line: '#262936' },
+    rusty_sword: { base: '#7A5442', shadow: '#462D24', rim: '#E8A878', line: '#2C201D' },
+    coin_pouch: { base: '#8B5A38', shadow: '#4F3120', rim: '#FFD28E', line: '#2C201D' },
+  };
+  const propLibrary = new Map();
+
+  async function ensureProp(id) {
+    if (!id || propLibrary.has(id) || !PROP_PALETTES[id]) return;
+    const gltf = await gltfLoader.loadAsync(`${assetBase}props/${id}.glb`);
+    const root = new THREE.Group();
+    root.name = `Prop3D_${id}`;
+    const pal = PROP_PALETTES[id];
+    const mat = createShiageCelMaterial({
+      baseColor: pal.base,
+      shadowColor: pal.shadow,
+      rimColor: pal.rim,
+      threshold: 0.45,
+    });
+    celMats.push(mat);
+    gltf.scene.traverse((child) => {
+      if (!child.isMesh) return;
+      if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
+      child.material = mat;
+    });
+    attachColoredOutlines(gltf.scene, { lineColor: pal.line, thickness: 0.015 });
+    root.add(gltf.scene);
+    root.visible = false;
+    scene.add(root);
+    propLibrary.set(id, root);
+  }
+
+  async function preloadForShotlist(sl) {
+    const tasks = [];
+    for (const s of sl?.shots || []) {
+      if (s.stage) tasks.push(ensureStage(s.stage));
+      if (s.bvhUrl && bvhRigActor) tasks.push(bvhRigActor.preloadMotion(`${assetBase}${s.bvhUrl}`));
+      for (const c of s.cast || []) tasks.push(ensureCast(c.id));
+      for (const pr of s.props || []) tasks.push(ensureProp(pr.id));
+    }
+    await Promise.all(tasks);
+  }
+
+  await preloadForShotlist(shotlist);
+
   // 4. Optional VRM 3D Cel-Rig Actor (Opsi 3 — loaded dynamically via UI drop or shotlist.vrmUrl)
   let vrmActor = null;
   async function setVrmActor(vrmUrl, bvhUrl = null) {
@@ -266,11 +359,17 @@ export async function createAnimeEngine({
   // 6. EffectComposer (Para-Glow + Color Match + Grain + Impact Flash)
   const satsuei = createSatsueiComposer(renderer, scene, camera, width, height);
 
-  const shotsByCut = new Map(shotlist.shots.map((s) => [s.cut, s]));
+  let activeShotlist = shotlist;
+  let shotsByCut = new Map(shotlist.shots.map((s) => [s.cut, s]));
 
   function renderFrame(cutId, frameIndex) {
     const shot = shotsByCut.get(String(cutId));
     if (!shot) throw new Error(`Unknown cutId: ${cutId}`);
+
+    const activeStageId = shot.stage || 'plaza';
+    for (const [sid, group] of stageGroups.entries()) {
+      group.visible = sid === activeStageId;
+    }
 
     const preset = colorScript.presets[shot.colorPreset] || colorScript.presets.morning_plaza_tension;
     satsuei.applyColorPreset(preset);
@@ -299,6 +398,10 @@ export async function createAnimeEngine({
     if (bvhRigActor) {
       bvhRigActor.root.visible = useBvhRig;
       if (useBvhRig) {
+        if (shot.bvhUrl) {
+          bvhRigActor.setMotionSync(`${assetBase}${shot.bvhUrl}`);
+        }
+        bvhRigActor.setShieldVisible(Boolean(shot.kShield));
         if (shot.kaelenKeys) {
           const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
           bvhRigActor.root.position.set(kp.x, kp.y, kp.z);
@@ -306,6 +409,28 @@ export async function createAnimeEngine({
         }
         bvhRigActor.seek(tChar);
       }
+    }
+
+    // Position secondary 2D character cast cutouts for this cut
+    for (const sp of castSprites.values()) sp.visible = false;
+    for (const c of shot.cast || []) {
+      const sp = castSprites.get(c.id);
+      if (!sp) continue;
+      sp.visible = true;
+      sp.position.set(c.x ?? 0, c.y ?? 1.15, c.z ?? 0);
+      sp.rotation.y = c.rotY ?? 0;
+      sp.scale.setScalar(c.scale ?? 1);
+    }
+
+    // Position 3D Cel-Shaded Episode 1 Props for this cut
+    for (const pr of propLibrary.values()) pr.visible = false;
+    for (const pSpec of shot.props || []) {
+      const pr = propLibrary.get(pSpec.id);
+      if (!pr) continue;
+      pr.visible = true;
+      pr.position.set(pSpec.x ?? 0, pSpec.y ?? 0, pSpec.z ?? 0);
+      pr.rotation.set(pSpec.rotX ?? 0, pSpec.rotY ?? 0, pSpec.rotZ ?? 0);
+      pr.scale.setScalar(pSpec.scale ?? 1);
     }
 
     if (vrmActor) {
@@ -365,7 +490,14 @@ export async function createAnimeEngine({
     renderer,
     scene,
     camera,
-    shotlist,
+    get shotlist() {
+      return activeShotlist;
+    },
+    async setShotlist(nextShotlist) {
+      activeShotlist = nextShotlist;
+      shotsByCut = new Map(nextShotlist.shots.map((s) => [s.cut, s]));
+      await preloadForShotlist(nextShotlist);
+    },
     setVrmActor,
     setVrmMotion,
     renderFrame,

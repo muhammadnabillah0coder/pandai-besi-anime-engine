@@ -100,10 +100,34 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
     addLimbCapsule(lArm, { rTop: 0.058, rBot: 0.050, len: 0.28, offset: [0.13, 0, 0], rotZ: Math.PI / 2, mat: tunicMat, outlineColor: p.lineCostume });
   }
   const lFore = byName.get('LeftForeArm');
+  let shieldGroup = null;
   if (lFore) {
     addJointCap(lFore, { r: 0.050, mat: skinMat, outlineColor: p.lineSkin });
     addLimbCapsule(lFore, { rTop: 0.048, rBot: 0.040, len: 0.26, offset: [0.12, 0, 0], rotZ: Math.PI / 2, mat: skinMat, outlineColor: p.lineSkin });
     addJointCap(lFore, { r: 0.045, offset: [0.24, 0, 0], mat: skinMat, outlineColor: p.lineSkin });
+
+    // Optional Guild Shield gripped on LeftForeArm (for Act 5 A5_S04 / Showcase)
+    try {
+      const shieldGltf = await new GLTFLoader().loadAsync(`${assetBase}props/guild_shield.glb`);
+      const shieldScene = shieldGltf.scene;
+      shieldScene.traverse((child) => {
+        if (!child.isMesh) return;
+        if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
+        child.material = apronMat;
+      });
+      attachColoredOutlines(shieldScene, { lineColor: p.lineCostume, thickness: 0.012 });
+      shieldGroup = new THREE.Group();
+      shieldGroup.name = 'Kaelen_LeftShield';
+      shieldScene.position.set(0, -0.42, 0);
+      shieldGroup.add(shieldScene);
+      shieldGroup.position.set(0.24, 0, 0.09);
+      shieldGroup.rotation.y = Math.PI * 0.5;
+      shieldGroup.scale.setScalar(0.68);
+      shieldGroup.visible = false;
+      lFore.add(shieldGroup);
+    } catch {
+      shieldGroup = null;
+    }
   }
 
   const rArm = byName.get('RightArm');
@@ -168,15 +192,53 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
   }
 
   const mixer = new THREE.AnimationMixer(rootBone);
-  const action = mixer.clipAction(res.clip);
-  action.play();
+  const clipCache = new Map([[bvhUrl, res.clip]]);
+  let activeClip = res.clip;
+  let activeAction = mixer.clipAction(activeClip);
+  activeAction.play();
+
+  async function loadMotion(nextUrl) {
+    if (!nextUrl) return;
+    let nextClip = clipCache.get(nextUrl);
+    if (!nextClip) {
+      const nextRes = await loader.loadAsync(nextUrl);
+      nextClip = nextRes.clip;
+      clipCache.set(nextUrl, nextClip);
+    }
+    if (nextClip !== activeClip) {
+      activeAction.stop();
+      activeClip = nextClip;
+      activeAction = mixer.clipAction(activeClip);
+      activeAction.play();
+    }
+  }
 
   return {
     root,
     celMats,
-    duration: res.clip.duration,
+    get duration() {
+      return activeClip.duration;
+    },
+    preloadMotion: async (nextUrl) => {
+      if (!nextUrl || clipCache.has(nextUrl)) return;
+      const nextRes = await loader.loadAsync(nextUrl);
+      clipCache.set(nextUrl, nextRes.clip);
+    },
+    setMotionSync(nextUrl) {
+      const nextClip = clipCache.get(nextUrl);
+      if (nextClip && nextClip !== activeClip) {
+        activeAction.stop();
+        activeClip = nextClip;
+        activeAction = mixer.clipAction(activeClip);
+        activeAction.play();
+      }
+    },
+    loadMotion,
+    setShieldVisible(visible) {
+      if (shieldGroup) shieldGroup.visible = Boolean(visible);
+    },
     seek(tChar) {
-      const wrapped = res.clip.duration > 0 ? tChar % res.clip.duration : 0;
+      const wrapped = activeClip.duration > 0 ? tChar % activeClip.duration : 0;
       mixer.setTime(wrapped);
       // Cancel BVHLoader's OFFSET + Yposition double height & keep lateral drift framed
       if (restOffsetY > 0.05) {

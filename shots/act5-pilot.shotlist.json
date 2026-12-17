@@ -340,6 +340,8 @@
       "charFps": 12,
       "isSakuga": false,
       "kaelenMode": "bvh_rig",
+      "bvhUrl": "motions/kaelen_strike.bvh",
+      "kShield": true,
       "colorPreset": "morning_plaza_tension",
       "camera": {
         "type": "pan_right",
@@ -356,8 +358,14 @@
         { "t": 0, "x": 1.45, "y": 0, "z": -0.75, "rotY": -0.35, "scaleX": 0.96 },
         { "t": 3, "x": 1.40, "y": 0, "z": -0.75, "rotY": -0.30, "scaleX": 0.96 }
       ],
+      "cast": [
+        { "id": "vargas_34", "x": -2.45, "y": 0.95, "z": -1.1, "scale": 0.85, "rotY": 0.15 }
+      ],
+      "props": [
+        { "id": "father_sword", "x": -0.15, "y": 0.0, "z": 0.95, "rotX": 1.57, "rotZ": -0.45, "scale": 0.9 }
+      ],
       "dialogue": "",
-      "notes": "Demo Opsi 3: Gerak tulang nyata (.bvh dari Colab A100 YOLO11-Pose) diputar on-twos (12fps) dengan Shiage 2-tone cel shader"
+      "notes": "Demo Opsi 3: Gerak tulang nyata (.bvh dari Colab A100 YOLO11-Pose) diputar on-twos (12fps) dengan Palu + Perisai Hunyuan3D-2"
     }
   ]
 }

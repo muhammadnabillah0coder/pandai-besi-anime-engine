@@ -8,10 +8,15 @@ const palette = JSON.parse(fs.readFileSync(path.resolve('bible/palette-tokens.js
 const colorScript = JSON.parse(fs.readFileSync(path.resolve('bible/color-script.json'), 'utf8'));
 
 describe('QC validator', () => {
-  it('passes on the pilot Act 5 project', () => {
+  it('passes on the pilot Act 5 and Episode 1 Showcase projects', () => {
     const res = validateProject({ shotlist, palette, colorScript });
     expect(res.errors).toEqual([]);
     expect(res.ok).toBe(true);
+
+    const showcase = JSON.parse(fs.readFileSync(path.resolve('shots/ep01-showcase.shotlist.json'), 'utf8'));
+    const resShowcase = validateProject({ shotlist: showcase, palette, colorScript });
+    expect(resShowcase.errors).toEqual([]);
+    expect(resShowcase.ok).toBe(true);
   });
 
   it('rejects pure black #000000 outlines and wide-angle non-sakuga FOV', () => {

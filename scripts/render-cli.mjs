@@ -51,11 +51,17 @@ function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
+function getArg(name, fallback = null) {
+  const idx = process.argv.indexOf(name);
+  return idx >= 0 && idx + 1 < process.argv.length ? process.argv[idx + 1] : fallback;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const checkDeterminism = args.includes('--verify-determinism');
+  const shotlistName = getArg('--shotlist', 'pilot');
+  const framesDir = path.resolve(getArg('--framesDir', 'frames'));
   const distDir = path.resolve('dist');
-  const framesDir = path.resolve('frames');
   fs.mkdirSync(framesDir, { recursive: true });
   for (const f of fs.readdirSync(framesDir)) {
     if (f.endsWith('.png')) fs.unlinkSync(path.join(framesDir, f));
@@ -84,11 +90,17 @@ async function main() {
       process.exitCode = 1;
     });
 
-    await page.goto(`http://127.0.0.1:${port}/index.html?render=1`, { waitUntil: 'networkidle' });
+    await page.goto(`http://127.0.0.1:${port}/index.html?render=1&shotlist=${encodeURIComponent(shotlistName)}`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.__engineReady === true, { timeout: 60000 });
 
     const shotlist = await page.evaluate(() => window.__shotlist);
     const canvasLocator = page.locator('#stage-canvas');
+
+    const detTargets = [
+      { cut: shotlist.shots[0].cut, f: 0 },
+      { cut: shotlist.shots[shotlist.shots.length - 1].cut, f: Math.min(20, shotlist.shots[shotlist.shots.length - 1].totalFrames - 1) },
+    ];
+    const detKeys = new Set(detTargets.map((d) => `${d.cut}:${d.f}`));
 
     let globalFrame = 1;
     const sampleHashes = {};
@@ -102,7 +114,7 @@ async function main() {
         const outName = `frame_${String(globalFrame).padStart(4, '0')}.png`;
         fs.writeFileSync(path.join(framesDir, outName), png);
 
-        if ((shot.cut === '001' && f === 0) || (shot.cut === '002' && (f === 34 || f === 71))) {
+        if (detKeys.has(`${shot.cut}:${f}`)) {
           sampleHashes[`cut${shot.cut}_f${f}`] = sha256(png);
         }
         globalFrame++;
@@ -114,13 +126,8 @@ async function main() {
     console.log('Sample frame hashes:', JSON.stringify(sampleHashes));
 
     if (checkDeterminism) {
-      console.log('Verifying determinism on 3 key frames...');
-      const checks = [
-        { cut: '001', f: 0 },
-        { cut: '002', f: 34 },
-        { cut: '002', f: 71 },
-      ];
-      for (const { cut, f } of checks) {
+      console.log(`Verifying determinism on ${detTargets.length} key frames...`);
+      for (const { cut, f } of detTargets) {
         await page.evaluate(({ c, idx }) => window.__renderFrame(c, idx), { c: cut, idx: f });
         const png2 = await canvasLocator.screenshot({ type: 'png' });
         const h2 = sha256(png2);
@@ -129,7 +136,7 @@ async function main() {
           throw new Error(`DETERMINISM FAILURE on ${key}: ${sampleHashes[key]} !== ${h2}`);
         }
       }
-      console.log('DETERMINISM VERIFIED: 3/3 key frame SHA-256 hashes matched identically!');
+      console.log(`DETERMINISM VERIFIED: ${detTargets.length}/${detTargets.length} key frame SHA-256 hashes matched identically!`);
     }
   } finally {
     await browser.close();

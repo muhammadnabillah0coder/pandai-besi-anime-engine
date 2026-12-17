@@ -20,11 +20,13 @@ describe('VRM / BVH motion retargeting', () => {
     expect(retargetTrackName('.bones[RightArm].position', vrmNodes)).toBeNull();
   });
 
-  it('parses Colab-generated kaelen_strike.bvh cleanly with Three.js BVHLoader', () => {
-    const bvhText = fs.readFileSync(path.resolve('assets/motions/kaelen_strike.bvh'), 'utf8');
-    const parsed = new BVHLoader().parse(bvhText);
-    expect(parsed.skeleton.bones.length).toBeGreaterThanOrEqual(12);
-    expect(parsed.clip.tracks.length).toBeGreaterThanOrEqual(12);
-    expect(parsed.clip.duration).toBeGreaterThan(2.0);
+  it('parses all Colab-generated BVH clips cleanly with Three.js BVHLoader', () => {
+    for (const fn of ['kaelen_strike.bvh', 'kaelen_walk.bvh', 'vargas_stance.bvh', 'kaelen_dodge.bvh']) {
+      const bvhText = fs.readFileSync(path.resolve(`assets/motions/${fn}`), 'utf8');
+      const parsed = new BVHLoader().parse(bvhText);
+      expect(parsed.skeleton.bones.length).toBeGreaterThanOrEqual(12);
+      expect(parsed.clip.tracks.length).toBeGreaterThanOrEqual(12);
+      expect(parsed.clip.duration).toBeGreaterThan(2.0);
+    }
   });
 });

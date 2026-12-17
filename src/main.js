@@ -1,15 +1,19 @@
 import { createAnimeEngine } from './core/director.js';
 import { attachFrameApi } from './export/frame-api.js';
-import shotlist from '../shots/act5-pilot.shotlist.json';
+import pilotShotlist from '../shots/act5-pilot.shotlist.json';
+import showcaseShotlist from '../shots/ep01-showcase.shotlist.json';
 import palette from '../bible/palette-tokens.json';
 import colorScript from '../bible/color-script.json';
 
 const params = new URLSearchParams(window.location.search);
 const isRenderMode = params.get('render') === '1';
+const SHOTLISTS = { pilot: pilotShotlist, showcase: showcaseShotlist };
+let activeShotlist = SHOTLISTS[params.get('shotlist')] || pilotShotlist;
 
 const appEl = document.getElementById('app');
 const canvas = document.getElementById('stage-canvas');
 const sidebarEl = document.getElementById('sidebar');
+const shotlistSelect = document.getElementById('shotlist-select');
 const cutSelect = document.getElementById('cut-select');
 const scrubber = document.getElementById('frame-scrubber');
 const frameLabel = document.getElementById('frame-label');
@@ -26,14 +30,14 @@ async function boot() {
     if (sidebarEl) sidebarEl.style.display = 'none';
   }
 
-  const renderW = isRenderMode ? shotlist.masterResolution[0] : 1280;
-  const renderH = isRenderMode ? shotlist.masterResolution[1] : 720;
+  const renderW = isRenderMode ? activeShotlist.masterResolution[0] : 1280;
+  const renderH = isRenderMode ? activeShotlist.masterResolution[1] : 720;
 
   const engine = await createAnimeEngine({
     canvas,
     width: renderW,
     height: renderH,
-    shotlist,
+    shotlist: activeShotlist,
     palette,
     colorScript,
     assetBase: './',
@@ -47,7 +51,19 @@ async function boot() {
   let playHandle = null;
 
   function currentShot() {
-    return shotlist.shots[activeCutIdx];
+    return activeShotlist.shots[activeCutIdx];
+  }
+
+  function populateCuts() {
+    if (!cutSelect) return;
+    cutSelect.innerHTML = '';
+    activeShotlist.shots.forEach((s, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      const st = s.stage ? ` · ${s.stage}` : '';
+      opt.textContent = `Cut ${s.cut}${st} (${s.durationSec}s, ${s.charFps}fps${s.isSakuga ? ' ★' : ''})`;
+      cutSelect.appendChild(opt);
+    });
   }
 
   function drawCurrent() {
@@ -57,17 +73,26 @@ async function boot() {
       scrubber.max = String(shot.totalFrames - 1);
       scrubber.value = String(activeFrame);
       frameLabel.textContent = `Cut ${shot.cut} — Frame ${activeFrame}/${shot.totalFrames - 1} (${res.tCam.toFixed(2)}s)`;
-      metaLabel.textContent = `FOV ${shot.fov}° | charFps ${shot.charFps} | tChar ${res.tChar.toFixed(2)}s${shot.isSakuga ? ' | SAKUGA' : ''}`;
+      metaLabel.textContent = `Stage ${shot.stage || 'plaza'} | FOV ${shot.fov}° | charFps ${shot.charFps}${shot.isSakuga ? ' | SAKUGA' : ''}`;
     }
   }
 
-  if (!isRenderMode && cutSelect) {
-    shotlist.shots.forEach((s, idx) => {
-      const opt = document.createElement('option');
-      opt.value = String(idx);
-      opt.textContent = `Cut ${s.cut} (${s.durationSec}s, ${s.charFps}fps${s.isSakuga ? ' ★' : ''})`;
-      cutSelect.appendChild(opt);
+  if (!isRenderMode && shotlistSelect) {
+    shotlistSelect.value = activeShotlist === showcaseShotlist ? 'showcase' : 'pilot';
+    shotlistSelect.addEventListener('change', async () => {
+      const next = SHOTLISTS[shotlistSelect.value] || pilotShotlist;
+      activeShotlist = next;
+      await engine.setShotlist(next);
+      window.__shotlist = engine.shotlist;
+      activeCutIdx = 0;
+      activeFrame = 0;
+      populateCuts();
+      drawCurrent();
     });
+  }
+
+  if (!isRenderMode && cutSelect) {
+    populateCuts();
 
     cutSelect.addEventListener('change', () => {
       activeCutIdx = Number(cutSelect.value);
@@ -100,7 +125,7 @@ async function boot() {
       playHandle = setInterval(() => {
         activeFrame += 1;
         if (activeFrame >= currentShot().totalFrames) {
-          activeCutIdx = (activeCutIdx + 1) % shotlist.shots.length;
+          activeCutIdx = (activeCutIdx + 1) % activeShotlist.shots.length;
           cutSelect.value = String(activeCutIdx);
           activeFrame = 0;
         }

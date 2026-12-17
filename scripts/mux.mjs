@@ -7,16 +7,22 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+function getArg(name, fallback) {
+  const idx = process.argv.indexOf(name);
+  return idx >= 0 && idx + 1 < process.argv.length ? process.argv[idx + 1] : fallback;
+}
+
 const ffmpeg = fs.existsSync('D:\\Antigravity\\bin\\ffmpeg.exe') ? 'D:\\Antigravity\\bin\\ffmpeg.exe' : 'ffmpeg';
-const framesDir = path.resolve('frames');
+const framesDir = path.resolve(getArg('--framesDir', 'frames'));
 const outDir = path.resolve('out');
 fs.mkdirSync(outDir, { recursive: true });
 
 const voPath = path.resolve('assets/audio/vo_A5_S08.wav');
 const bgmPath = path.resolve('assets/audio/bgm_pilot.wav');
 const sfxPath = path.resolve('assets/audio/sfx_impact.wav');
-const outMp4 = path.join(outDir, 'pilot_1080p.mp4');
-const outSheet = path.join(outDir, 'pilot_8frame_qc.jpg');
+const outMp4 = path.resolve(getArg('--out', 'out/pilot_1080p.mp4'));
+const outSheet = path.resolve(getArg('--sheet', 'out/pilot_8frame_qc.jpg'));
+const picksArg = getArg('--picks', '');
 
 const totalFrames = fs.readdirSync(framesDir).filter((f) => f.endsWith('.png')).length;
 const totalSec = Math.max(1, totalFrames / 24);
@@ -54,8 +60,9 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
-// Build 8-frame visual QC sheet covering Cut 001, Cut 002 (smear + hitstop flash), and Cut 003 (Colab BVH 3D Cel-Rig)
-const pickFrames = [1, 45, 80, 105, 107, 155, 180, 205].filter((n) => n <= totalFrames);
+// Build 8-frame visual QC sheet
+const defaultPicks = [1, 45, 80, 105, 107, 155, 180, 205];
+const pickFrames = (picksArg ? picksArg.split(',').map(Number) : defaultPicks).filter((n) => n >= 1 && n <= totalFrames);
 const sheetArgs = ['-y', '-loglevel', 'error'];
 for (const idx of pickFrames) {
   sheetArgs.push('-i', path.join(framesDir, `frame_${String(idx).padStart(4, '0')}.png`));
