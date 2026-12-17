@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BVHLoader } from 'three/examples/jsm/loaders/BVHLoader.js';
 import { mapBoneNameToVrm, normalizeBoneKey, retargetTrackName } from '../src/stage/motion-retarget.js';
 
 describe('VRM / BVH motion retargeting', () => {
@@ -15,5 +18,13 @@ describe('VRM / BVH motion retargeting', () => {
     expect(retargetTrackName('.bones[mixamorig:Hips].position', vrmNodes)).toBe('J_Bip_C_Hips.position');
     expect(retargetTrackName('.bones[RightArm].quaternion', vrmNodes)).toBe('J_Bip_R_UpperArm.quaternion');
     expect(retargetTrackName('.bones[RightArm].position', vrmNodes)).toBeNull();
+  });
+
+  it('parses Colab-generated kaelen_strike.bvh cleanly with Three.js BVHLoader', () => {
+    const bvhText = fs.readFileSync(path.resolve('assets/motions/kaelen_strike.bvh'), 'utf8');
+    const parsed = new BVHLoader().parse(bvhText);
+    expect(parsed.skeleton.bones.length).toBeGreaterThanOrEqual(12);
+    expect(parsed.clip.tracks.length).toBeGreaterThanOrEqual(12);
+    expect(parsed.clip.duration).toBeGreaterThan(2.0);
   });
 });

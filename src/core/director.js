@@ -229,7 +229,8 @@ export async function createAnimeEngine({
     });
     bvhRigActor.root.visible = false;
     scene.add(bvhRigActor.root);
-  } catch {
+  } catch (err) {
+    console.error('Failed to load BVH rig actor:', err);
     bvhRigActor = null;
   }
 

@@ -56,7 +56,10 @@ ROOT Hips
       {
         OFFSET 0.00 0.22 0.00
         CHANNELS 3 Zrotation Xrotation Yrotation
-        End Site { OFFSET 0.00 0.18 0.00 }
+        End Site
+        {
+          OFFSET 0.00 0.18 0.00
+        }
       }
       JOINT LeftArm
       {
@@ -66,7 +69,10 @@ ROOT Hips
         {
           OFFSET 0.26 0.00 0.00
           CHANNELS 3 Zrotation Xrotation Yrotation
-          End Site { OFFSET 0.24 0.00 0.00 }
+          End Site
+          {
+            OFFSET 0.24 0.00 0.00
+          }
         }
       }
       JOINT RightArm
@@ -77,7 +83,10 @@ ROOT Hips
         {
           OFFSET -0.26 0.00 0.00
           CHANNELS 3 Zrotation Xrotation Yrotation
-          End Site { OFFSET -0.24 0.00 0.00 }
+          End Site
+          {
+            OFFSET -0.24 0.00 0.00
+          }
         }
       }
     }
@@ -90,7 +99,10 @@ ROOT Hips
     {
       OFFSET 0.00 -0.42 0.00
       CHANNELS 3 Zrotation Xrotation Yrotation
-      End Site { OFFSET 0.00 -0.42 0.00 }
+      End Site
+      {
+        OFFSET 0.00 -0.42 0.00
+      }
     }
   }
   JOINT RightUpLeg
@@ -101,7 +113,10 @@ ROOT Hips
     {
       OFFSET 0.00 -0.42 0.00
       CHANNELS 3 Zrotation Xrotation Yrotation
-      End Site { OFFSET 0.00 -0.42 0.00 }
+      End Site
+      {
+        OFFSET 0.00 -0.42 0.00
+      }
     }
   }
 }"""
