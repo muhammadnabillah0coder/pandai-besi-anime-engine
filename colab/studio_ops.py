@@ -42,7 +42,7 @@ def _write_humanoid_bvh(frames_rot, hips_pos, out_path: str, fps: int = 24) -> N
     header = """HIERARCHY
 ROOT Hips
 {
-  OFFSET 0.00 0.95 0.00
+  OFFSET 0.00 0.00 0.00
   CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
   JOINT Spine
   {

@@ -21,6 +21,14 @@ function addLimbCapsule(bone, { rTop, rBot, len, offset, rotZ = 0, mat, outlineC
   return mesh;
 }
 
+function addJointCap(bone, { r, offset = [0, 0, 0], mat, outlineColor }) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
+  mesh.position.set(offset[0], offset[1], offset[2]);
+  attachColoredOutlines(mesh, { lineColor: outlineColor, thickness: 0.01 });
+  bone.add(mesh);
+  return mesh;
+}
+
 export async function createBvhRigActor({ bvhUrl, palette }) {
   const loader = new BVHLoader();
   const res = await loader.loadAsync(bvhUrl);
@@ -29,6 +37,9 @@ export async function createBvhRigActor({ bvhUrl, palette }) {
   root.name = 'Kaelen_BVH_Rig';
 
   const rootBone = res.skeleton.bones[0];
+  // Three.js BVHLoader adds rootBone rest OFFSET onto MOTION position tracks.
+  // Subtracting restOffsetY prevents double-height floating when BVH has both OFFSET Y and Yposition.
+  const restOffsetY = rootBone.position.y;
   root.add(rootBone);
 
   const p = palette.characters.kaelen;
@@ -36,60 +47,103 @@ export async function createBvhRigActor({ bvhUrl, palette }) {
   const hairMat = createShiageCelMaterial({ baseColor: p.hairBase, shadowColor: p.hairShadow, rimColor: p.rimHex });
   const tunicMat = createShiageCelMaterial({ baseColor: p.tunicBase, shadowColor: p.tunicShadow, rimColor: p.rimHex });
   const apronMat = createShiageCelMaterial({ baseColor: p.apronBase, shadowColor: p.apronShadow, rimColor: p.rimHex });
-  const metalMat = createShiageCelMaterial({ baseColor: '#6E7785', shadowColor: '#3B4250', rimColor: p.rimHex });
-  const celMats = [skinMat, hairMat, tunicMat, apronMat, metalMat];
+  const bootMat = createShiageCelMaterial({ baseColor: '#3A312D', shadowColor: '#251F1D', rimColor: p.rimHex });
+  const metalMat = createShiageCelMaterial({ baseColor: '#7A8392', shadowColor: '#3B4250', rimColor: p.rimHex });
+  const celMats = [skinMat, hairMat, tunicMat, apronMat, bootMat, metalMat];
 
   const byName = new Map(res.skeleton.bones.map((b) => [b.name, b]));
 
+  // Pelvis & leather blacksmith apron belt on Hips so legs never detach visually
+  const hips = byName.get('Hips') || rootBone;
+  if (hips) {
+    addLimbCapsule(hips, { rTop: 0.165, rBot: 0.185, len: 0.24, offset: [0, -0.02, 0], mat: apronMat, outlineColor: p.lineCostume });
+    addJointCap(hips, { r: 0.085, offset: [0.10, -0.06, 0], mat: apronMat, outlineColor: p.lineCostume });
+    addJointCap(hips, { r: 0.085, offset: [-0.10, -0.06, 0], mat: apronMat, outlineColor: p.lineCostume });
+  }
+
   const spine = byName.get('Spine');
   if (spine) {
-    addLimbCapsule(spine, { rTop: 0.16, rBot: 0.14, len: 0.34, offset: [0, 0.16, 0], mat: apronMat, outlineColor: p.lineCostume });
+    addLimbCapsule(spine, { rTop: 0.17, rBot: 0.155, len: 0.30, offset: [0, 0.12, 0], mat: apronMat, outlineColor: p.lineCostume });
   }
   const chest = byName.get('Chest');
   if (chest) {
-    addLimbCapsule(chest, { rTop: 0.18, rBot: 0.15, len: 0.28, offset: [0, 0.12, 0], mat: tunicMat, outlineColor: p.lineCostume });
+    addLimbCapsule(chest, { rTop: 0.195, rBot: 0.16, len: 0.30, offset: [0, 0.12, 0], mat: tunicMat, outlineColor: p.lineCostume });
+    // Neck bridge to Head
+    addLimbCapsule(chest, { rTop: 0.055, rBot: 0.065, len: 0.12, offset: [0, 0.25, 0], mat: skinMat, outlineColor: p.lineSkin });
   }
   const head = byName.get('Head');
   if (head) {
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 14), skinMat);
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 14), skinMat);
     headMesh.position.set(0, 0.12, 0);
     attachColoredOutlines(headMesh, { lineColor: p.lineSkin, thickness: 0.01 });
     head.add(headMesh);
 
-    const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+    // Stylized anime hair dome + back volume + bangs
+    const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.158, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
     hairMesh.position.set(0, 0.145, -0.015);
     attachColoredOutlines(hairMesh, { lineColor: p.lineSkin, thickness: 0.01 });
     head.add(hairMesh);
+
+    // Crisp anime eyes on +Z face
+    const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(p.lineSkin) });
+    for (const ex of [-0.048, 0.048]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.012), eyeMat);
+      eye.position.set(ex, 0.125, 0.138);
+      head.add(eye);
+    }
   }
 
   const lArm = byName.get('LeftArm');
-  if (lArm) addLimbCapsule(lArm, { rTop: 0.055, rBot: 0.048, len: 0.26, offset: [0.13, 0, 0], rotZ: Math.PI / 2, mat: tunicMat, outlineColor: p.lineCostume });
+  if (lArm) {
+    addJointCap(lArm, { r: 0.064, mat: tunicMat, outlineColor: p.lineCostume });
+    addLimbCapsule(lArm, { rTop: 0.058, rBot: 0.050, len: 0.28, offset: [0.13, 0, 0], rotZ: Math.PI / 2, mat: tunicMat, outlineColor: p.lineCostume });
+  }
   const lFore = byName.get('LeftForeArm');
-  if (lFore) addLimbCapsule(lFore, { rTop: 0.045, rBot: 0.038, len: 0.24, offset: [0.12, 0, 0], rotZ: Math.PI / 2, mat: skinMat, outlineColor: p.lineSkin });
+  if (lFore) {
+    addJointCap(lFore, { r: 0.050, mat: skinMat, outlineColor: p.lineSkin });
+    addLimbCapsule(lFore, { rTop: 0.048, rBot: 0.040, len: 0.26, offset: [0.12, 0, 0], rotZ: Math.PI / 2, mat: skinMat, outlineColor: p.lineSkin });
+    addJointCap(lFore, { r: 0.045, offset: [0.24, 0, 0], mat: skinMat, outlineColor: p.lineSkin });
+  }
 
   const rArm = byName.get('RightArm');
-  if (rArm) addLimbCapsule(rArm, { rTop: 0.055, rBot: 0.048, len: 0.26, offset: [-0.13, 0, 0], rotZ: Math.PI / 2, mat: tunicMat, outlineColor: p.lineCostume });
+  if (rArm) {
+    addJointCap(rArm, { r: 0.064, mat: tunicMat, outlineColor: p.lineCostume });
+    addLimbCapsule(rArm, { rTop: 0.058, rBot: 0.050, len: 0.28, offset: [-0.13, 0, 0], rotZ: Math.PI / 2, mat: tunicMat, outlineColor: p.lineCostume });
+  }
   const rFore = byName.get('RightForeArm');
   if (rFore) {
-    addLimbCapsule(rFore, { rTop: 0.045, rBot: 0.038, len: 0.24, offset: [-0.12, 0, 0], rotZ: Math.PI / 2, mat: skinMat, outlineColor: p.lineSkin });
+    addJointCap(rFore, { r: 0.050, mat: skinMat, outlineColor: p.lineSkin });
+    addLimbCapsule(rFore, { rTop: 0.048, rBot: 0.040, len: 0.26, offset: [-0.12, 0, 0], rotZ: Math.PI / 2, mat: skinMat, outlineColor: p.lineSkin });
+    addJointCap(rFore, { r: 0.045, offset: [-0.24, 0, 0], mat: skinMat, outlineColor: p.lineSkin });
     // Forging Hammer gripped at right hand
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.38, 8), apronMat);
-    handle.position.set(-0.26, 0.14, 0);
-    attachColoredOutlines(handle, { lineColor: p.lineCostume, thickness: 0.008 });
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.42, 8), apronMat);
+    handle.position.set(-0.25, 0.16, 0);
+    attachColoredOutlines(handle, { lineColor: p.lineCostume, thickness: 0.009 });
     rFore.add(handle);
-    const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.22), metalMat);
-    hammerHead.position.set(-0.26, 0.34, 0);
-    attachColoredOutlines(hammerHead, { lineColor: p.lineCostume, thickness: 0.01 });
+    const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.24), metalMat);
+    hammerHead.position.set(-0.25, 0.38, 0);
+    attachColoredOutlines(hammerHead, { lineColor: p.lineCostume, thickness: 0.011 });
     rFore.add(hammerHead);
   }
 
   for (const legName of ['LeftUpLeg', 'RightUpLeg']) {
     const b = byName.get(legName);
-    if (b) addLimbCapsule(b, { rTop: 0.075, rBot: 0.06, len: 0.42, offset: [0, -0.21, 0], mat: apronMat, outlineColor: p.lineCostume });
+    if (b) {
+      addJointCap(b, { r: 0.078, mat: apronMat, outlineColor: p.lineCostume });
+      addLimbCapsule(b, { rTop: 0.080, rBot: 0.064, len: 0.44, offset: [0, -0.21, 0], mat: apronMat, outlineColor: p.lineCostume });
+    }
   }
   for (const shinName of ['LeftLeg', 'RightLeg']) {
     const b = byName.get(shinName);
-    if (b) addLimbCapsule(b, { rTop: 0.058, rBot: 0.048, len: 0.42, offset: [0, -0.21, 0], mat: apronMat, outlineColor: p.lineCostume });
+    if (b) {
+      addJointCap(b, { r: 0.064, mat: apronMat, outlineColor: p.lineCostume });
+      addLimbCapsule(b, { rTop: 0.062, rBot: 0.050, len: 0.42, offset: [0, -0.21, 0], mat: bootMat, outlineColor: p.lineCostume });
+      // Blacksmith boot at ankle
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.20), bootMat);
+      boot.position.set(0, -0.41, 0.04);
+      attachColoredOutlines(boot, { lineColor: p.lineCostume, thickness: 0.009 });
+      b.add(boot);
+    }
   }
 
   const mixer = new THREE.AnimationMixer(rootBone);
@@ -103,6 +157,11 @@ export async function createBvhRigActor({ bvhUrl, palette }) {
     seek(tChar) {
       const wrapped = res.clip.duration > 0 ? tChar % res.clip.duration : 0;
       mixer.setTime(wrapped);
+      // Cancel BVHLoader's OFFSET + Yposition double height & keep lateral drift framed
+      if (restOffsetY > 0.05) {
+        rootBone.position.y -= restOffsetY;
+      }
+      rootBone.position.x = THREE.MathUtils.clamp(rootBone.position.x * 0.35, -0.35, 0.35);
     },
     setLightDir(dir) {
       for (const m of celMats) m.uniforms.uLightDir.value.set(...dir).normalize();
