@@ -144,20 +144,25 @@ TARGET_FPS = 24 #@param [8, 12, 24] {type:"raw"}
 SMOOTH_WINDOW = 3 #@param {type:"slider", min:1, max:7, step:2}
 SNAPPY_PEAK_BOOST = 1.15 #@param {type:"slider", min:1.0, max:1.4, step:0.05}
 
-if os.path.exists(REPO_DIR) and os.path.join(REPO_DIR, "colab") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO_DIR, "colab"))
-import importlib, studio_ops
-importlib.reload(studio_ops)
+import importlib, os, sys
+colab_dir = os.path.join(REPO_DIR, "colab")
+if os.path.exists(colab_dir) and colab_dir not in sys.path:
+    sys.path.insert(0, colab_dir)
+studio_ops = importlib.reload(importlib.import_module("studio_ops"))
 
 videos = resolve_input_files(INPUT_VIDEO_PATH, "Upload 1 atau lebih video aksi (.mp4):")
-studio_ops.run_video_to_bvh(
-    videos,
-    out_dir=OUT_DIR,
-    motion_name=MOTION_NAME,
-    target_fps=int(TARGET_FPS),
-    smooth_window=int(SMOOTH_WINDOW),
-    snappy_boost=float(SNAPPY_PEAK_BOOST),
-)`),
+if videos:
+    bvh_files = studio_ops.run_video_to_bvh(
+        video_paths=videos,
+        out_dir=OUT_DIR,
+        motion_name=MOTION_NAME,
+        target_fps=int(TARGET_FPS),
+        smooth_window=int(SMOOTH_WINDOW),
+        snappy_boost=float(SNAPPY_PEAK_BOOST),
+    )
+    print("Selesai:", bvh_files)
+else:
+    print("Tidak ada video input yang terpilih.")`),
 
     code(`#@title Cell 2B — [Opsi 1] 2D Character Cutout Cleaner (Rembg / Chroma Green -> PNG RGBA)
 INPUT_IMAGE_PATH = "" #@param {type:"string"}
@@ -165,28 +170,23 @@ CHAR_NAME = "elara_cutout" #@param {type:"string"}
 CUTOUT_METHOD = "rembg_auto" #@param ["rembg_auto", "chroma_green"]
 OUTPUT_SIZE = 1024 #@param [512, 1024, 1536] {type:"raw"}
 
-import subprocess
-from PIL import Image
+import importlib, os, sys
+colab_dir = os.path.join(REPO_DIR, "colab")
+if os.path.exists(colab_dir) and colab_dir not in sys.path:
+    sys.path.insert(0, colab_dir)
+studio_ops = importlib.reload(importlib.import_module("studio_ops"))
 
 imgs = resolve_input_files(INPUT_IMAGE_PATH, "Upload 1 atau lebih gambar karakter 2D (.png/.jpg):")
-if CUTOUT_METHOD == "rembg_auto":
-    pip_ensure("rembg[gpu]" if vram_gb > 0 else "rembg", "pillow")
-    from rembg import remove
-
-for idx, p in enumerate(imgs):
-    stem = CHAR_NAME if len(imgs) == 1 else f"{CHAR_NAME}_{idx+1:02d}"
-    out_png = os.path.join(OUT_DIR, "settei", f"{stem}.png")
-    if CUTOUT_METHOD == "rembg_auto":
-        im = Image.open(p).convert("RGBA")
-        im.thumbnail((OUTPUT_SIZE, OUTPUT_SIZE), Image.Resampling.LANCZOS)
-        canvas = Image.new("RGBA", (OUTPUT_SIZE, OUTPUT_SIZE), (0, 0, 0, 0))
-        cut = remove(im)
-        canvas.paste(cut, ((OUTPUT_SIZE - cut.width) // 2, (OUTPUT_SIZE - cut.height) // 2), cut)
-        canvas.save(out_png)
-    else:
-        vf = f"scale={OUTPUT_SIZE}:{OUTPUT_SIZE}:force_original_aspect_ratio=decrease,pad={OUTPUT_SIZE}:{OUTPUT_SIZE}:(ow-iw)/2:(oh-ih)/2:color=#00FF00,format=rgba,colorkey=0x00FF00:0.28:0.06,despill=green"
-        subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-vf", vf, "-frames:v", "1", out_png])
-    print(f"[2B OK] {out_png} ({os.path.getsize(out_png)} bytes)")`),
+if imgs:
+    studio_ops.run_cutout_cleaner(
+        image_paths=imgs,
+        out_dir=OUT_DIR,
+        char_name=CHAR_NAME,
+        method=CUTOUT_METHOD,
+        output_size=int(OUTPUT_SIZE),
+    )
+else:
+    print("Tidak ada gambar input yang terpilih.")`),
 
     code(`#@title Cell 2C — [Opsi 2] Sakuga Keyframe Inbetweening (Start -> End 2 Detik)
 START_IMAGE_PATH = "" #@param {type:"string"}
@@ -245,31 +245,24 @@ PROP_NAME = "kaelen_hammer" #@param {type:"string"}
 MODEL_TIER = "auto" #@param ["auto", "hunyuan3d_2mini_t4", "hunyuan3d_2_full_l4"]
 AUTO_REMOVE_BG = True #@param {type:"boolean"}
 
-pip_ensure("huggingface_hub", "trimesh", "rembg", "diffusers", "transformers", "accelerate")
-if not os.path.exists("/content/Hunyuan3D-2"):
-    subprocess.check_call(["git", "clone", "--depth", "1", "https://github.com/Tencent/Hunyuan3D-2.git", "/content/Hunyuan3D-2"])
-if "/content/Hunyuan3D-2" not in sys.path:
-    sys.path.insert(0, "/content/Hunyuan3D-2")
-
-from PIL import Image
-from rembg import remove
-from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
+import importlib, os, sys
+colab_dir = os.path.join(REPO_DIR, "colab")
+if os.path.exists(colab_dir) and colab_dir not in sys.path:
+    sys.path.insert(0, colab_dir)
+studio_ops = importlib.reload(importlib.import_module("studio_ops"))
 
 prop_files = resolve_input_files(INPUT_PROP_PATH, "Upload gambar prop/monster 2D (.png/.jpg):")
-use_mini = (MODEL_TIER == "hunyuan3d_2mini_t4") or (MODEL_TIER == "auto" and ACTIVE_PROFILE in ("T4_15GB", "CPU_ONLY"))
-model_id = "tencent/Hunyuan3D-2mini" if use_mini else "tencent/Hunyuan3D-2"
-print(f"Memuat {model_id} (profil {ACTIVE_PROFILE})...")
-pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(model_id)
-
-for idx, p in enumerate(prop_files):
-    im = Image.open(p).convert("RGBA")
-    if AUTO_REMOVE_BG:
-        im = remove(im)
-    mesh = pipe(image=im)[0]
-    stem = PROP_NAME if len(prop_files) == 1 else f"{PROP_NAME}_{idx+1:02d}"
-    out_glb = os.path.join(OUT_DIR, "props", f"{stem}.glb")
-    mesh.export(out_glb)
-    print(f"[2D OK] {out_glb} ({os.path.getsize(out_glb)} bytes)")`),
+if prop_files:
+    studio_ops.run_image_to_3d(
+        image_paths=prop_files,
+        out_dir=OUT_DIR,
+        prop_name=PROP_NAME,
+        active_profile=ACTIVE_PROFILE,
+        model_tier=MODEL_TIER,
+        auto_remove_bg=bool(AUTO_REMOVE_BG),
+    )
+else:
+    print("Tidak ada gambar prop input yang terpilih.")`),
 
     code(`#@title Cell 3 — Ekspor Fleksibel (Download ZIP / Google Drive / Push ke GitHub Actions)
 EXPORT_TARGET = "download_zip" #@param ["download_zip", "save_to_drive", "push_to_github", "all"]
