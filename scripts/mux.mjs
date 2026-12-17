@@ -18,11 +18,14 @@ const sfxPath = path.resolve('assets/audio/sfx_impact.wav');
 const outMp4 = path.join(outDir, 'pilot_1080p.mp4');
 const outSheet = path.join(outDir, 'pilot_8frame_qc.jpg');
 
+const totalFrames = fs.readdirSync(framesDir).filter((f) => f.endsWith('.png')).length;
+const totalSec = Math.max(1, totalFrames / 24);
+
 const filterAudio = [
   '[1:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=1.35[vo]',
-  '[2:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,atrim=0:6,volume=0.38[bgm]',
+  `[2:a]aloop=loop=-1:size=288000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,atrim=0:${totalSec.toFixed(2)},volume=0.38[bgm]`,
   '[3:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,adelay=3000|3000,volume=1.25[sfx]',
-  '[vo][bgm][sfx]amix=inputs=3:duration=longest:normalize=0,atrim=0:6,loudnorm=I=-14:TP=-1.5:LRA=8[aout]',
+  `[vo][bgm][sfx]amix=inputs=3:duration=longest:normalize=0,atrim=0:${totalSec.toFixed(2)},loudnorm=I=-14:TP=-1.5:LRA=8[aout]`,
 ].join(';');
 
 execFileSync(
@@ -51,8 +54,8 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
-// Build 8-frame visual QC sheet covering Cut 001 (f=1, 20, 45, 70) + Cut 002 (f=80, 105 smear, 107 hitstop+flash, 136 recovery)
-const pickFrames = [1, 20, 45, 70, 80, 105, 107, 136];
+// Build 8-frame visual QC sheet covering Cut 001, Cut 002 (smear + hitstop flash), and Cut 003 (Colab BVH 3D Cel-Rig)
+const pickFrames = [1, 45, 80, 105, 107, 155, 180, 205].filter((n) => n <= totalFrames);
 const sheetArgs = ['-y', '-loglevel', 'error'];
 for (const idx of pickFrames) {
   sheetArgs.push('-i', path.join(framesDir, `frame_${String(idx).padStart(4, '0')}.png`));

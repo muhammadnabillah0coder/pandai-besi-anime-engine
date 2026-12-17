@@ -20,6 +20,7 @@ import {
 import { applyCameraToThree } from './camera-rig.js';
 import { createBijutsuStage } from '../stage/multiplane.js';
 import { createCutoutActor } from '../stage/cutout-actor.js';
+import { createBvhRigActor } from '../stage/bvh-rig-actor.js';
 import { createVrmActor } from '../stage/vrm-actor.js';
 import { createShiageCelMaterial } from '../shaders/shiage-cel.js';
 import { attachColoredOutlines } from '../shaders/outline.js';
@@ -219,6 +220,19 @@ export async function createAnimeEngine({
   });
   scene.add(kaelenAction.root);
 
+  // 3B. Articulated 3D Cel-Shaded BVH Skeleton Actor (from Colab Opsi 3)
+  let bvhRigActor = null;
+  try {
+    bvhRigActor = await createBvhRigActor({
+      bvhUrl: `${assetBase}motions/kaelen_strike.bvh`,
+      palette,
+    });
+    bvhRigActor.root.visible = false;
+    scene.add(bvhRigActor.root);
+  } catch {
+    bvhRigActor = null;
+  }
+
   // 4. Optional VRM 3D Cel-Rig Actor (Opsi 3 — loaded dynamically via UI drop or shotlist.vrmUrl)
   let vrmActor = null;
   async function setVrmActor(vrmUrl, bvhUrl = null) {
@@ -257,6 +271,7 @@ export async function createAnimeEngine({
     satsuei.applyColorPreset(preset);
     if (preset.sunDir) {
       for (const m of celMats) m.uniforms.uLightDir.value.set(...preset.sunDir).normalize();
+      if (bvhRigActor) bvhRigActor.setLightDir(preset.sunDir);
     }
 
     // 1. Camera & Satsuei particles strictly at 24 fps smooth
@@ -269,11 +284,24 @@ export async function createAnimeEngine({
     const viseme = sampleDiscreteViseme(shot.lipTrack, frameIndex);
     const blink = sampleBlinkState(frameIndex, seedFromCut(shot.cut));
 
-    // Toggle active Kaelen actor: VRM 3D rig (if loaded & enabled) OR 2D cutout
+    // Toggle active Kaelen actor: VRM 3D rig OR BVH 3D Cel-Rig (Colab Opsi 3) OR 2D cutout
     const mode = shot.kaelenMode || 'dialogue';
     const useVrm = Boolean(vrmActor && (shot.actorType === 'vrm_3d' || vrmActor.forceActive));
-    kaelenDialogue.root.visible = !useVrm && mode === 'dialogue';
-    kaelenAction.root.visible = !useVrm && mode === 'action';
+    const useBvhRig = Boolean(!useVrm && bvhRigActor && mode === 'bvh_rig');
+    kaelenDialogue.root.visible = !useVrm && !useBvhRig && mode === 'dialogue';
+    kaelenAction.root.visible = !useVrm && !useBvhRig && mode === 'action';
+
+    if (bvhRigActor) {
+      bvhRigActor.root.visible = useBvhRig;
+      if (useBvhRig) {
+        if (shot.kaelenKeys) {
+          const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
+          bvhRigActor.root.position.set(kp.x, kp.y, kp.z);
+          bvhRigActor.root.rotation.y = kp.rotY ?? 0.55;
+        }
+        bvhRigActor.seek(tChar);
+      }
+    }
 
     if (vrmActor) {
       vrmActor.root.visible = useVrm;
@@ -287,7 +315,7 @@ export async function createAnimeEngine({
       }
     }
 
-    if (!useVrm) {
+    if (!useVrm && !useBvhRig) {
       const activeKaelen = mode === 'dialogue' ? kaelenDialogue : kaelenAction;
       if (shot.kaelenKeys) {
         const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
