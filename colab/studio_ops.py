@@ -260,6 +260,81 @@ def run_cutout_cleaner(
     return outputs
 
 
+def _normalize_trimesh(
+    mesh,
+    target_height: float = 3.85,
+    max_faces: int = 20000,
+    rotate_y_deg: float = 0.0,
+):
+    import trimesh
+
+    if isinstance(mesh, trimesh.Scene):
+        geoms = list(mesh.dump())
+        mesh = trimesh.util.concatenate(geoms) if len(geoms) > 1 else geoms[0]
+
+    if max_faces > 0 and hasattr(mesh, "faces") and len(mesh.faces) > max_faces:
+        try:
+            mesh = mesh.simplify_quadric_decimation(face_count=max_faces)
+        except Exception as exc:
+            print(f"[2D WARN] decimation skipped ({exc}), keeping {len(mesh.faces)} faces")
+
+    if abs(rotate_y_deg) > 1e-3:
+        rad = math.radians(rotate_y_deg)
+        rot = trimesh.transformations.rotation_matrix(rad, [0.0, 1.0, 0.0])
+        mesh.apply_transform(rot)
+
+    bounds = mesh.bounds
+    cx = (bounds[0, 0] + bounds[1, 0]) * 0.5
+    cz = (bounds[0, 2] + bounds[1, 2]) * 0.5
+    min_y = bounds[0, 1]
+    mesh.apply_translation([-cx, -min_y, -cz])
+
+    h = float(mesh.bounds[1, 1] - mesh.bounds[0, 1])
+    if h > 1e-5 and target_height > 0:
+        mesh.apply_scale(target_height / h)
+
+    return mesh
+
+
+def _ensure_hunyuan3d(model_id: str):
+    import torch
+
+    core_pkgs = [
+        "huggingface_hub",
+        "trimesh",
+        "rembg",
+        "onnxruntime",
+        "diffusers",
+        "transformers",
+        "accelerate",
+        "einops",
+        "omegaconf",
+        "scikit-image",
+        "pyyaml",
+        "pygltflib",
+        "timm",
+    ]
+    pip_ensure(*core_pkgs)
+    for opt in ("fast-simplification",):
+        try:
+            pip_ensure(opt)
+        except Exception as exc:
+            print(f"[2D INFO] optional package {opt} skipped: {exc}")
+
+    if not os.path.exists("/content/Hunyuan3D-2"):
+        subprocess.check_call(["git", "clone", "--depth", "1", "https://github.com/Tencent/Hunyuan3D-2.git", "/content/Hunyuan3D-2"])
+    if "/content/Hunyuan3D-2" not in sys.path:
+        sys.path.insert(0, "/content/Hunyuan3D-2")
+
+    os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "0")
+    from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
+
+    pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(model_id)
+    if torch.cuda.is_available() and hasattr(pipe, "to"):
+        pipe = pipe.to("cuda")
+    return pipe
+
+
 def run_image_to_3d(
     image_paths: list[str],
     out_dir: str,
@@ -267,21 +342,21 @@ def run_image_to_3d(
     active_profile: str = "T4_15GB",
     model_tier: str = "auto",
     auto_remove_bg: bool = True,
+    target_height: float = 3.85,
+    max_faces: int = 20000,
+    rotate_y_deg: float = 0.0,
+    output_names: list[str] | None = None,
+    pipe=None,
 ) -> list[str]:
-    pip_ensure("huggingface_hub", "trimesh", "rembg", "onnxruntime", "diffusers", "transformers", "accelerate", "einops", "omegaconf")
-    if not os.path.exists("/content/Hunyuan3D-2"):
-        subprocess.check_call(["git", "clone", "--depth", "1", "https://github.com/Tencent/Hunyuan3D-2.git", "/content/Hunyuan3D-2"])
-    if "/content/Hunyuan3D-2" not in sys.path:
-        sys.path.insert(0, "/content/Hunyuan3D-2")
+    use_mini = (model_tier == "hunyuan3d_2mini_t4") or (model_tier == "auto" and active_profile in ("T4_15GB", "CPU_ONLY"))
+    model_id = "tencent/Hunyuan3D-2mini" if use_mini else "tencent/Hunyuan3D-2"
+
+    if pipe is None:
+        print(f"[2D] Loading {model_id} (profile={active_profile})...")
+        pipe = _ensure_hunyuan3d(model_id)
 
     from PIL import Image
     from rembg import remove
-    from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
-
-    use_mini = (model_tier == "hunyuan3d_2mini_t4") or (model_tier == "auto" and active_profile in ("T4_15GB", "CPU_ONLY"))
-    model_id = "tencent/Hunyuan3D-2mini" if use_mini else "tencent/Hunyuan3D-2"
-    print(f"[2D] Loading {model_id} (profile={active_profile})...")
-    pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(model_id)
 
     outputs: list[str] = []
     os.makedirs(os.path.join(out_dir, "props"), exist_ok=True)
@@ -289,10 +364,100 @@ def run_image_to_3d(
         im = Image.open(p).convert("RGBA")
         if auto_remove_bg:
             im = remove(im)
-        mesh = pipe(image=im)[0]
-        stem = prop_name if len(image_paths) == 1 else f"{prop_name}_{idx + 1:02d}"
+        raw_mesh = pipe(image=im)[0]
+        mesh = _normalize_trimesh(
+            raw_mesh,
+            target_height=target_height,
+            max_faces=max_faces,
+            rotate_y_deg=rotate_y_deg,
+        )
+        if output_names and idx < len(output_names):
+            stem = output_names[idx]
+        else:
+            stem = prop_name if len(image_paths) == 1 else f"{prop_name}_{idx + 1:02d}"
         out_glb = os.path.join(out_dir, "props", f"{stem}.glb")
         mesh.export(out_glb)
-        print(f"[2D OK] {out_glb} ({os.path.getsize(out_glb)} bytes)")
+        print(
+            f"[2D OK] {out_glb} ({os.path.getsize(out_glb)} bytes, "
+            f"verts={len(mesh.vertices)}, faces={len(mesh.faces)}, bounds={np.round(mesh.bounds, 3).tolist()})"
+        )
         outputs.append(out_glb)
     return outputs
+
+
+def _render_props_preview(glb_paths: list[str], out_png: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    import trimesh
+
+    n = len(glb_paths)
+    fig = plt.figure(figsize=(12, 6 * max(1, (n + 1) // 2)), facecolor="#1E2028")
+    for idx, gp in enumerate(glb_paths):
+        mesh = trimesh.load(gp, force="mesh")
+        if len(mesh.faces) > 3500:
+            try:
+                mesh = mesh.simplify_quadric_decimation(face_count=3500)
+            except Exception:
+                pass
+        verts = mesh.vertices
+        faces = mesh.faces[:3500]
+        ax = fig.add_subplot((n + 1) // 2, 2, idx + 1, projection="3d", facecolor="#252834")
+        poly = Poly3DCollection(verts[faces], alpha=0.92, facecolor="#5C6B7E", edgecolor="#262936", linewidths=0.15)
+        ax.add_collection3d(poly)
+        b = mesh.bounds
+        span = max(0.2, float(np.max(b[1] - b[0])) * 0.6)
+        c = (b[0] + b[1]) * 0.5
+        ax.set_xlim(c[0] - span, c[0] + span)
+        ax.set_ylim(c[2] - span, c[2] + span)
+        ax.set_zlim(c[1] - span, c[1] + span)
+        ax.view_init(elev=12, azim=-70)
+        ax.set_title(f"{os.path.basename(gp)} ({len(mesh.faces)}f)", color="#EAECEF", fontsize=11)
+        ax.set_xlabel("X", color="#9CA3AF")
+        ax.set_ylabel("Z", color="#9CA3AF")
+        ax.set_zlabel("Y", color="#9CA3AF")
+    plt.tight_layout()
+    plt.savefig(out_png, dpi=130)
+    plt.close(fig)
+    print(f"[PREVIEW OK] {out_png} ({os.path.getsize(out_png)} bytes)")
+
+
+def run_episode1_a100_pack(repo_dir: str, out_dir: str, active_profile: str = "A100_40GB") -> dict:
+    """Batch-generate Episode 1 2D cutouts + Hunyuan3D-2 Full 3D props on active A100."""
+    inp = os.path.join(repo_dir, "assets", "samples", "colab_inputs")
+    cutouts = []
+    cutouts.extend(run_cutout_cleaner([os.path.join(inp, "elara_front.jpg")], out_dir, char_name="elara_cutout", method="rembg_auto", output_size=1024))
+    cutouts.extend(run_cutout_cleaner([os.path.join(inp, "vargas_front.jpg")], out_dir, char_name="vargas_cutout", method="rembg_auto", output_size=1024))
+
+    model_id = "tencent/Hunyuan3D-2mini" if active_profile in ("T4_15GB", "CPU_ONLY") else "tencent/Hunyuan3D-2"
+    print(f"[PACK] Loading {model_id} once for 4 props...")
+    pipe = _ensure_hunyuan3d(model_id)
+
+    specs = [
+        ("iron_golem_front.jpg", "iron_golem", 3.85, 22000),
+        ("kaelen_hammer_front.jpg", "kaelen_hammer", 0.65, 8000),
+        ("father_sword_front.jpg", "father_sword", 1.10, 8000),
+        ("rusty_sword_front.jpg", "rusty_sword", 1.00, 8000),
+    ]
+    glbs = []
+    for fname, pname, h, mf in specs:
+        res = run_image_to_3d(
+            [os.path.join(inp, fname)],
+            out_dir,
+            prop_name=pname,
+            active_profile=active_profile,
+            target_height=h,
+            max_faces=mf,
+            pipe=pipe,
+        )
+        glbs.extend(res)
+
+    preview_png = os.path.join(out_dir, "props", "props_preview.png")
+    try:
+        _render_props_preview(glbs, preview_png)
+    except Exception as exc:
+        print(f"[PREVIEW WARN] {exc}")
+
+    print("PACK_DONE:", {"cutouts": cutouts, "glbs": glbs, "preview": preview_png})
+    return {"cutouts": cutouts, "glbs": glbs, "preview": preview_png}
