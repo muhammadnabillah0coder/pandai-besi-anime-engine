@@ -21,4 +21,8 @@ npm run qc       # Validasi shotlist & palet hex
 Setiap `git push` ke `main` menjalankan:
 - **CI (`ci.yml`):** `npm test`, `npm run qc`, dan `npm run build`.
 - **Render (`render.yml`):** Render 144 frame `1080p 24fps` + cek determinisme SHA-256 + mux FFmpeg `-14 LUFS` → unduh artifact `pilot-mp4`.
-- **Pages (`pages.yml`):** Deploy preview interaktif ke GitHub Pages.
+- **Pages (`pages.yml`):** Deploy preview interaktif (termasuk *drag-and-drop* `.vrm` + `.bvh`) ke GitHub Pages.
+
+## Google Colab Pro (T4 / L4) Multi-Mode Studio
+Buka langsung di Google Colab untuk memilih **Opsi 1 (2D Cutout Splitter)**, **Opsi 2 (Sakuga 2s Inbetween)**, **Opsi 3 (Video-to-BVH Motion)**, atau **Opsi 4 (Image-to-3D `.glb`)** dalam satu notebook:
+- **Open in Colab:** https://colab.research.google.com/github/muhammadnabillah0coder/pandai-besi-anime-engine/blob/main/colab/Colab_PandaiBesi_Studio.ipynb

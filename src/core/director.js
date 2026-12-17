@@ -20,6 +20,7 @@ import {
 import { applyCameraToThree } from './camera-rig.js';
 import { createBijutsuStage } from '../stage/multiplane.js';
 import { createCutoutActor } from '../stage/cutout-actor.js';
+import { createVrmActor } from '../stage/vrm-actor.js';
 import { createShiageCelMaterial } from '../shaders/shiage-cel.js';
 import { attachColoredOutlines } from '../shaders/outline.js';
 import { createSatsueiComposer } from '../satsuei/composer.js';
@@ -218,13 +219,32 @@ export async function createAnimeEngine({
   });
   scene.add(kaelenAction.root);
 
-  // 4. Satsuei Dust & Sakuga Shockwave
+  // 4. Optional VRM 3D Cel-Rig Actor (Opsi 3 — loaded dynamically via UI drop or shotlist.vrmUrl)
+  let vrmActor = null;
+  async function setVrmActor(vrmUrl, bvhUrl = null) {
+    if (vrmActor) scene.remove(vrmActor.root);
+    vrmActor = await createVrmActor({
+      vrmUrl,
+      bvhUrl,
+      outlineColor: palette.characters.kaelen.lineCostume,
+    });
+    vrmActor.root.visible = false;
+    scene.add(vrmActor.root);
+    return vrmActor;
+  }
+
+  async function setVrmMotion(bvhUrl) {
+    if (!vrmActor) throw new Error('Load a .vrm character first before loading a .bvh motion clip.');
+    return vrmActor.loadBvhMotion(bvhUrl);
+  }
+
+  // 5. Satsuei Dust & Sakuga Shockwave
   const dust = createDustParticles(45, 777);
   scene.add(dust.points);
   const shockwave = createShockwaveRing();
   scene.add(shockwave.group);
 
-  // 5. EffectComposer (Para-Glow + Color Match + Grain + Impact Flash)
+  // 6. EffectComposer (Para-Glow + Color Match + Grain + Impact Flash)
   const satsuei = createSatsueiComposer(renderer, scene, camera, width, height);
 
   const shotsByCut = new Map(shotlist.shots.map((s) => [s.cut, s]));
@@ -246,25 +266,42 @@ export async function createAnimeEngine({
 
     // 2. Character time quantized to charFps + hitstop
     const tChar = charTime(frameIndex, shot);
+    const viseme = sampleDiscreteViseme(shot.lipTrack, frameIndex);
+    const blink = sampleBlinkState(frameIndex, seedFromCut(shot.cut));
 
-    // Toggle which Kaelen actor is active in this cut
+    // Toggle active Kaelen actor: VRM 3D rig (if loaded & enabled) OR 2D cutout
     const mode = shot.kaelenMode || 'dialogue';
-    kaelenDialogue.root.visible = mode === 'dialogue';
-    kaelenAction.root.visible = mode === 'action';
+    const useVrm = Boolean(vrmActor && (shot.actorType === 'vrm_3d' || vrmActor.forceActive));
+    kaelenDialogue.root.visible = !useVrm && mode === 'dialogue';
+    kaelenAction.root.visible = !useVrm && mode === 'action';
 
-    const activeKaelen = mode === 'dialogue' ? kaelenDialogue : kaelenAction;
-    if (shot.kaelenKeys) {
-      const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
-      activeKaelen.root.position.set(kp.x, kp.y, kp.z);
-      activeKaelen.root.rotation.z = kp.rotZ || 0;
-      activeKaelen.root.scale.set(kp.scaleX ?? 1, kp.scaleY ?? 1, 1);
+    if (vrmActor) {
+      vrmActor.root.visible = useVrm;
+      if (useVrm) {
+        if (shot.kaelenKeys) {
+          const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
+          vrmActor.root.position.set(kp.x, kp.y, kp.z);
+          vrmActor.root.rotation.y = kp.rotY ?? 0.65;
+        }
+        vrmActor.seek(tChar, mode === 'dialogue' ? viseme : 0, blink);
+      }
     }
 
-    if (mode === 'dialogue') {
-      activeKaelen.setMouth(sampleDiscreteViseme(shot.lipTrack, frameIndex));
-      activeKaelen.setEye(sampleBlinkState(frameIndex, seedFromCut(shot.cut)));
-    } else {
-      activeKaelen.setSmearVisible(isSmear(frameIndex, shot));
+    if (!useVrm) {
+      const activeKaelen = mode === 'dialogue' ? kaelenDialogue : kaelenAction;
+      if (shot.kaelenKeys) {
+        const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
+        activeKaelen.root.position.set(kp.x, kp.y, kp.z);
+        activeKaelen.root.rotation.z = kp.rotZ || 0;
+        activeKaelen.root.scale.set(kp.scaleX ?? 1, kp.scaleY ?? 1, 1);
+      }
+
+      if (mode === 'dialogue') {
+        activeKaelen.setMouth(viseme);
+        activeKaelen.setEye(blink);
+      } else {
+        activeKaelen.setSmearVisible(isSmear(frameIndex, shot));
+      }
     }
 
     if (shot.golemKeys) {
@@ -296,6 +333,8 @@ export async function createAnimeEngine({
     scene,
     camera,
     shotlist,
+    setVrmActor,
+    setVrmMotion,
     renderFrame,
     resize(w, h) {
       camera.aspect = w / h;

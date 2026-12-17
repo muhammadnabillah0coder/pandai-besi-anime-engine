@@ -17,6 +17,8 @@ const metaLabel = document.getElementById('meta-label');
 const btnPlay = document.getElementById('btn-play');
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
+const vrmDropzone = document.getElementById('vrm-dropzone');
+const vrmStatus = document.getElementById('vrm-status');
 
 async function boot() {
   if (isRenderMode) {
@@ -104,6 +106,45 @@ async function boot() {
         }
         drawCurrent();
       }, 1000 / 24);
+    });
+  }
+
+  if (!isRenderMode && vrmDropzone) {
+    ['dragenter', 'dragover'].forEach((ev) =>
+      vrmDropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        vrmDropzone.style.borderColor = '#f59e0b';
+      })
+    );
+    ['dragleave', 'drop'].forEach((ev) =>
+      vrmDropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        vrmDropzone.style.borderColor = '';
+      })
+    );
+    vrmDropzone.addEventListener('drop', async (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const lower = file.name.toLowerCase();
+      try {
+        if (lower.endsWith('.vrm')) {
+          vrmStatus.textContent = `Memuat VRM ${file.name}...`;
+          const actor = await engine.setVrmActor(url);
+          actor.forceActive = true;
+          vrmStatus.textContent = `VRM aktif: ${file.name} (drop .bvh untuk gerak!)`;
+          drawCurrent();
+        } else if (lower.endsWith('.bvh')) {
+          vrmStatus.textContent = `Retarget BVH ${file.name}...`;
+          const info = await engine.setVrmMotion(url);
+          vrmStatus.textContent = `BVH aktif: ${file.name} (${info.trackCount} track, ${info.duration.toFixed(1)}s)`;
+          drawCurrent();
+        } else {
+          vrmStatus.textContent = 'Format didukung: .vrm atau .bvh';
+        }
+      } catch (err) {
+        vrmStatus.textContent = `Error: ${err.message}`;
+      }
     });
   }
 
