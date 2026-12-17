@@ -2,6 +2,9 @@ node_modules/
 dist/
 out/
 frames/
+frames_showcase/
+__pycache__/
+*.pyc
 .vite/
 *.log
 .DS_Store

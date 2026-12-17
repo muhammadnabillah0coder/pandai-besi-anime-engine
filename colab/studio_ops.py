@@ -537,3 +537,67 @@ def run_episode1_mega_pack(repo_dir: str, out_dir: str, active_profile: str = "A
     res = {"cutouts": cutouts, "motions": motions, "glbs": glbs, "preview": preview_png}
     print("MEGA_PACK_DONE:", res)
     return res
+
+
+def run_episode1_final_a100_pack(repo_dir: str, out_dir: str, active_profile: str = "A100_40GB") -> dict:
+    """Batch 3 on A100: 3 remaining cutouts + 4 true 60fps BVH clips + 5 Hunyuan3D-2 GLBs (3D cast + broken sword + action golem)."""
+    inp = os.path.join(repo_dir, "assets", "samples", "colab_inputs")
+    samples = os.path.join(repo_dir, "assets", "samples")
+
+    cutouts = []
+    for fn, cname in [
+        ("elara_back.jpg", "elara_back"),
+        ("vargas_bust.jpg", "vargas_bust"),
+        ("kaelen_action_pose.jpg", "kaelen_action_pose"),
+    ]:
+        src_p = os.path.join(inp, fn)
+        if os.path.exists(src_p):
+            cutouts.extend(run_cutout_cleaner([src_p], out_dir, char_name=cname, method="rembg_auto", output_size=1024))
+
+    motions60 = []
+    for fn, mname in [
+        ("mocap_forge_60fps.mp4", "kaelen_forge_60fps"),
+        ("mocap_run_60fps.mp4", "kaelen_run_60fps"),
+        ("mocap_slash_60fps.mp4", "vargas_slash_60fps"),
+        ("mocap_slam_60fps.mp4", "golem_slam_60fps"),
+    ]:
+        src_v = os.path.join(samples, fn)
+        if os.path.exists(src_v):
+            motions60.extend(run_video_to_bvh([src_v], out_dir, motion_name=mname, target_fps=60))
+
+    model_id = "tencent/Hunyuan3D-2mini" if active_profile in ("T4_15GB", "CPU_ONLY") else "tencent/Hunyuan3D-2"
+    print(f"[FINAL A100 PACK] Loading {model_id} for 5 GLBs...")
+    pipe = _ensure_hunyuan3d(model_id)
+
+    prop_specs = [
+        ("iron_golem_action_front.jpg", "iron_golem_action", 3.85, 22000),
+        ("broken_vargas_sword_front.jpg", "broken_vargas_sword", 0.65, 6000),
+        ("kaelen_front.jpg", "kaelen_3d", 1.75, 14000),
+        ("vargas_front.jpg", "vargas_3d", 1.85, 14000),
+        ("elara_front.jpg", "elara_3d", 1.68, 14000),
+    ]
+    glbs = []
+    for fn, pname, h, mf in prop_specs:
+        src_p = os.path.join(inp, fn)
+        if os.path.exists(src_p):
+            glbs.extend(
+                run_image_to_3d(
+                    [src_p],
+                    out_dir,
+                    prop_name=pname,
+                    active_profile=active_profile,
+                    target_height=h,
+                    max_faces=mf,
+                    pipe=pipe,
+                )
+            )
+
+    preview_png = os.path.join(out_dir, "props", "props_final_preview.png")
+    try:
+        _render_props_preview(glbs, preview_png)
+    except Exception as exc:
+        print(f"[PREVIEW WARN] {exc}")
+
+    res = {"cutouts": cutouts, "motions60": motions60, "glbs": glbs, "preview": preview_png}
+    print("FINAL_A100_PACK_DONE:", res)
+    return res
