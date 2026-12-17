@@ -337,7 +337,9 @@ def _ensure_hunyuan3d(model_id: str):
 
     pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(model_id)
     if torch.cuda.is_available() and hasattr(pipe, "to"):
-        pipe = pipe.to("cuda")
+        moved = pipe.to("cuda")
+        if moved is not None:
+            pipe = moved
     return pipe
 
 
