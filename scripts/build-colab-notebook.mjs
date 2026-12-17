@@ -137,169 +137,27 @@ print("Cell 1 siap! Sekarang jalankan Cell 2A, 2B, 2C, atau 2D mana saja sesuai 
 ## Modul Independen (Pilih & Jalankan Sesuai Kebutuhan)
 Anda **tidak perlu** menjalankan semua sel di bawah ini—cukup jalankan modul yang sedang dibutuhkan.`),
 
-    code(`#@title Cell 2A — [Opsi 3] Video Aksi (.mp4) -> Gerak Tulang .bvh (VRM / Three.js)
+    code(`#@title Cell 2A — [Opsi 3] Video Aksi (.mp4) -> Gerak Tulang .bvh (VRM / Three.js, Python 3.13+ YOLO11-Pose)
 INPUT_VIDEO_PATH = "" #@param {type:"string"}
 MOTION_NAME = "kaelen_strike" #@param {type:"string"}
 TARGET_FPS = 24 #@param [8, 12, 24] {type:"raw"}
 SMOOTH_WINDOW = 3 #@param {type:"slider", min:1, max:7, step:2}
 SNAPPY_PEAK_BOOST = 1.15 #@param {type:"slider", min:1.0, max:1.4, step:0.05}
 
-pip_ensure("mediapipe==0.10.14", "opencv-python-headless", "scipy", "numpy")
-
-import math, cv2, mediapipe as mp, numpy as np
-from scipy.ndimage import uniform_filter1d
-from scipy.spatial.transform import Rotation as R
-
-def _vec_euler_zxy(v_from, v_to, boost=1.0):
-    a = np.asarray(v_from, dtype=float)
-    b = np.asarray(v_to, dtype=float)
-    na, nb = np.linalg.norm(a), np.linalg.norm(b)
-    if na < 1e-6 or nb < 1e-6:
-        return (0.0, 0.0, 0.0)
-    a /= na; b /= nb
-    dot = float(np.clip(np.dot(a, b), -1.0, 1.0))
-    if dot > 0.9999:
-        return (0.0, 0.0, 0.0)
-    if dot < -0.9999:
-        return (0.0, 180.0, 0.0)
-    axis = np.cross(a, b)
-    axis /= np.linalg.norm(axis)
-    angle = min(math.pi * 0.98, math.acos(dot) * boost)
-    z, x, y = R.from_rotvec(axis * angle).as_euler("ZXY", degrees=True)
-    return (z, x, y)
-
-def _write_humanoid_bvh(frames_rot, hips_pos, out_path, fps=24):
-    header = """HIERARCHY
-ROOT Hips
-{
-  OFFSET 0.00 0.95 0.00
-  CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
-  JOINT Spine
-  {
-    OFFSET 0.00 0.15 0.00
-    CHANNELS 3 Zrotation Xrotation Yrotation
-    JOINT Chest
-    {
-      OFFSET 0.00 0.25 0.00
-      CHANNELS 3 Zrotation Xrotation Yrotation
-      JOINT Head
-      {
-        OFFSET 0.00 0.22 0.00
-        CHANNELS 3 Zrotation Xrotation Yrotation
-        End Site { OFFSET 0.00 0.18 0.00 }
-      }
-      JOINT LeftArm
-      {
-        OFFSET 0.18 0.14 0.00
-        CHANNELS 3 Zrotation Xrotation Yrotation
-        JOINT LeftForeArm
-        {
-          OFFSET 0.26 0.00 0.00
-          CHANNELS 3 Zrotation Xrotation Yrotation
-          End Site { OFFSET 0.24 0.00 0.00 }
-        }
-      }
-      JOINT RightArm
-      {
-        OFFSET -0.18 0.14 0.00
-        CHANNELS 3 Zrotation Xrotation Yrotation
-        JOINT RightForeArm
-        {
-          OFFSET -0.26 0.00 0.00
-          CHANNELS 3 Zrotation Xrotation Yrotation
-          End Site { OFFSET -0.24 0.00 0.00 }
-        }
-      }
-    }
-  }
-  JOINT LeftUpLeg
-  {
-    OFFSET 0.10 -0.05 0.00
-    CHANNELS 3 Zrotation Xrotation Yrotation
-    JOINT LeftLeg
-    {
-      OFFSET 0.00 -0.42 0.00
-      CHANNELS 3 Zrotation Xrotation Yrotation
-      End Site { OFFSET 0.00 -0.42 0.00 }
-    }
-  }
-  JOINT RightUpLeg
-  {
-    OFFSET -0.10 -0.05 0.00
-    CHANNELS 3 Zrotation Xrotation Yrotation
-    JOINT RightLeg
-    {
-      OFFSET 0.00 -0.42 0.00
-      CHANNELS 3 Zrotation Xrotation Yrotation
-      End Site { OFFSET 0.00 -0.42 0.00 }
-    }
-  }
-}
-"""
-    order = ["Hips", "Spine", "Chest", "Head", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"]
-    lines = [header, "MOTION", f"Frames: {len(frames_rot)}", f"Frame Time: {1.0/fps:.6f}"]
-    for i, rmap in enumerate(frames_rot):
-        hx, hy, hz = hips_pos[i]
-        vals = [f"{hx:.4f}", f"{hy:.4f}", f"{hz:.4f}"]
-        for b in order:
-            rz, rx, ry = rmap.get(b, (0.0, 0.0, 0.0))
-            vals.extend([f"{rz:.3f}", f"{rx:.3f}", f"{ry:.3f}"])
-        lines.append(" ".join(vals))
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write("\\n".join(lines) + "\\n")
+if os.path.exists(REPO_DIR) and os.path.join(REPO_DIR, "colab") not in sys.path:
+    sys.path.insert(0, os.path.join(REPO_DIR, "colab"))
+import importlib, studio_ops
+importlib.reload(studio_ops)
 
 videos = resolve_input_files(INPUT_VIDEO_PATH, "Upload 1 atau lebih video aksi (.mp4):")
-mp_pose = mp.solutions.pose
-
-for vi, vid_path in enumerate(videos):
-    cap = cv2.VideoCapture(vid_path)
-    src_fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
-    step = max(1, int(round(src_fps / TARGET_FPS)))
-    raw = []
-    fi = 0
-    with mp_pose.Pose(static_image_mode=False, model_complexity=2, smooth_landmarks=True) as pose:
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            if fi % step == 0:
-                res = pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-                if res.pose_world_landmarks:
-                    raw.append(np.array([[lm.x, -lm.y, -lm.z] for lm in res.pose_world_landmarks.landmark]))
-            fi += 1
-    cap.release()
-    if len(raw) < 2:
-        print(f"SKIP (pose tidak terdeteksi): {vid_path}")
-        continue
-
-    arr = np.stack(raw, axis=0)
-    if SMOOTH_WINDOW > 1:
-        arr = uniform_filter1d(arr, size=int(SMOOTH_WINDOW), axis=0)
-
-    frames_rot, hips_pos = [], []
-    for pts in arr:
-        hip_c = (pts[23] + pts[24]) * 0.5
-        sh_c = (pts[11] + pts[12]) * 0.5
-        hips_pos.append((float(hip_c[0]), float(hip_c[1] + 0.95), float(hip_c[2])))
-        frames_rot.append({
-            "Hips": (0.0, 0.0, 0.0),
-            "Spine": _vec_euler_zxy([0, 1, 0], sh_c - hip_c, SNAPPY_PEAK_BOOST),
-            "Chest": _vec_euler_zxy([0, 1, 0], sh_c - hip_c, 1.0),
-            "Head": _vec_euler_zxy([0, 1, 0], pts[0] - sh_c, 1.0),
-            "LeftArm": _vec_euler_zxy([1, 0, 0], pts[13] - pts[11], SNAPPY_PEAK_BOOST),
-            "LeftForeArm": _vec_euler_zxy([1, 0, 0], pts[15] - pts[13], SNAPPY_PEAK_BOOST),
-            "RightArm": _vec_euler_zxy([-1, 0, 0], pts[14] - pts[12], SNAPPY_PEAK_BOOST),
-            "RightForeArm": _vec_euler_zxy([-1, 0, 0], pts[16] - pts[14], SNAPPY_PEAK_BOOST),
-            "LeftUpLeg": _vec_euler_zxy([0, -1, 0], pts[25] - pts[23], 1.0),
-            "LeftLeg": _vec_euler_zxy([0, -1, 0], pts[27] - pts[25], 1.0),
-            "RightUpLeg": _vec_euler_zxy([0, -1, 0], pts[26] - pts[24], 1.0),
-            "RightLeg": _vec_euler_zxy([0, -1, 0], pts[28] - pts[26], 1.0),
-        })
-
-    stem = MOTION_NAME if len(videos) == 1 else f"{MOTION_NAME}_{vi+1:02d}"
-    out_bvh = os.path.join(OUT_DIR, "motions", f"{stem}.bvh")
-    _write_humanoid_bvh(frames_rot, hips_pos, out_bvh, fps=TARGET_FPS)
-    print(f"[2A OK] {out_bvh} ({os.path.getsize(out_bvh)} bytes, {len(frames_rot)} frame @ {TARGET_FPS}fps)")`),
+studio_ops.run_video_to_bvh(
+    videos,
+    out_dir=OUT_DIR,
+    motion_name=MOTION_NAME,
+    target_fps=int(TARGET_FPS),
+    smooth_window=int(SMOOTH_WINDOW),
+    snappy_boost=float(SNAPPY_PEAK_BOOST),
+)`),
 
     code(`#@title Cell 2B — [Opsi 1] 2D Character Cutout Cleaner (Rembg / Chroma Green -> PNG RGBA)
 INPUT_IMAGE_PATH = "" #@param {type:"string"}
