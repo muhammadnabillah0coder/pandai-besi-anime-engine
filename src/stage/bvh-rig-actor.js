@@ -123,6 +123,9 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
       const hammerScene = hammerGltf.scene;
       hammerScene.traverse((child) => {
         if (!child.isMesh) return;
+        if (!child.geometry.attributes.normal) {
+          child.geometry.computeVertexNormals();
+        }
         child.material = metalMat;
       });
       attachColoredOutlines(hammerScene, { lineColor: p.lineCostume, thickness: 0.011 });

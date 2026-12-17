@@ -171,16 +171,19 @@ export async function createAnimeEngine({
   const celMats = [];
   golemScene.traverse((child) => {
     if (!child.isMesh) return;
+    if (!child.geometry.attributes.normal) {
+      child.geometry.computeVertexNormals();
+    }
     const celMat = createShiageCelMaterial({
       baseColor: golemPal.armorBase,
       shadowColor: golemPal.armorShadow,
       rimColor: golemPal.rimHex,
-      threshold: 0.50,
+      threshold: 0.44,
     });
     child.material = celMat;
     celMats.push(celMat);
   });
-  attachColoredOutlines(golemScene, { lineColor: golemPal.lineArmor, thickness: 0.026 });
+  attachColoredOutlines(golemScene, { lineColor: golemPal.lineArmor, thickness: 0.022 });
   golemGroup.add(golemScene);
 
   // Glowing Amber Chest Core inside Golem
