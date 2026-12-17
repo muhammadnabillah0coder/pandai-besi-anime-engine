@@ -49,11 +49,11 @@ Setiap fitur di notebook ini **terpisah dalam sel independen**. Anda cukup menja
 
 | Sel | Modul | Beban GPU | Output ke Repo Three.js |
 | :--- | :--- | :--- | :--- |
-| **Cell 1** | Setup, Auto-Profil GPU & Sumber File (Upload / Drive / GitHub) | Ringan | Siapkan workspace `/content/studio` |
-| **Cell 2A** | **Opsi 3 — Video → Gerak Tulang `.bvh`** (VRM/Three.js) | Sangat ringan (T4/CPU) | \`assets/motions/*.bvh\` (~50 KB) |
+| **Cell 1** | Setup, Auto-Profil GPU & Sumber File (Upload / Drive / GitHub) | Ringan | Siapkan workspace \`/content/studio\` |
+| **Cell 2A** | **Opsi 3 — Video → Gerak Tulang \`.bvh\`** (VRM/Three.js) | Sangat ringan (T4/CPU) | \`assets/motions/*.bvh\` (~50 KB) |
 | **Cell 2B** | **Opsi 1 — 2D Cutout Cleaner** (*Rembg* / *Chroma Green*) | Ringan (T4) | \`assets/settei/*.png\` |
 | **Cell 2C** | **Opsi 2 — Sakuga Inbetweening** (*Start→End* 2 detik) | Ringan–Sedang (T4/L4) | \`assets/sakuga/*.mp4\` atau PNG |
-| **Cell 2D** | **Opsi 4 — Image → 3D Prop `.glb`** (*Hunyuan3D-2*) | Sedang (T4 *mini* / L4 *full*) | \`assets/props/*.glb\` |
+| **Cell 2D** | **Opsi 4 — Image → 3D Prop \`.glb\`** (*Hunyuan3D-2*) | Sedang (T4 *mini* / L4 *full*) | \`assets/props/*.glb\` |
 | **Cell 3** | **Ekspor Fleksibel:** Download ZIP / Google Drive / Push ke GitHub | Ringan | Otomatis picu render 1080p di GitHub Actions |`),
 
     code(`#@title Cell 1 — Setup Workspace, Profil GPU & Sumber Input (Jalankan 1x di Awal)
