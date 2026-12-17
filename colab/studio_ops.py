@@ -469,3 +469,71 @@ def run_episode1_a100_pack(repo_dir: str, out_dir: str, active_profile: str = "A
 
     print("PACK_DONE:", {"cutouts": cutouts, "glbs": glbs, "preview": preview_png})
     return {"cutouts": cutouts, "glbs": glbs, "preview": preview_png}
+
+
+def run_episode1_mega_pack(repo_dir: str, out_dir: str, active_profile: str = "A100_40GB") -> dict:
+    """Batch 2 on A100: 3 new Hunyuan3D-2 props + 5 multi-angle cutouts + 3 BVH motion clips."""
+    inp = os.path.join(repo_dir, "assets", "samples", "colab_inputs")
+    samples = os.path.join(repo_dir, "assets", "samples")
+
+    # 1. Multi-angle 2D RGBA cutouts via Rembg
+    cutout_specs = [
+        ("kaelen_front.jpg", "kaelen_front"),
+        ("kaelen_three_quarter.jpg", "kaelen_three_quarter"),
+        ("kaelen_bust.jpg", "kaelen_bust"),
+        ("elara_three_quarter.jpg", "elara_three_quarter"),
+        ("vargas_three_quarter.jpg", "vargas_three_quarter"),
+    ]
+    cutouts = []
+    for fn, cname in cutout_specs:
+        src_p = os.path.join(inp, fn)
+        if os.path.exists(src_p):
+            cutouts.extend(run_cutout_cleaner([src_p], out_dir, char_name=cname, method="rembg_auto", output_size=1024))
+
+    # 2. Additional BVH motion library via YOLO11-Pose
+    motion_specs = [
+        ("mocap_walk_4s.mp4", "kaelen_walk"),
+        ("mocap_stance_4s.mp4", "vargas_stance"),
+        ("mocap_dodge_4s.mp4", "kaelen_dodge"),
+    ]
+    motions = []
+    for fn, mname in motion_specs:
+        src_v = os.path.join(samples, fn)
+        if os.path.exists(src_v):
+            motions.extend(run_video_to_bvh([src_v], out_dir, motion_name=mname, target_fps=24))
+
+    # 3. 3 new Hunyuan3D-2 Full 3D props
+    model_id = "tencent/Hunyuan3D-2mini" if active_profile in ("T4_15GB", "CPU_ONLY") else "tencent/Hunyuan3D-2"
+    print(f"[MEGA PACK] Loading {model_id} for 3 props...")
+    pipe = _ensure_hunyuan3d(model_id)
+
+    prop_specs = [
+        ("guild_shield_front.jpg", "guild_shield", 0.85, 8000),
+        ("smithy_anvil_front.jpg", "smithy_anvil", 0.95, 10000),
+        ("coin_pouch_front.jpg", "coin_pouch", 0.35, 5000),
+    ]
+    glbs = []
+    for fn, pname, h, mf in prop_specs:
+        src_p = os.path.join(inp, fn)
+        if os.path.exists(src_p):
+            glbs.extend(
+                run_image_to_3d(
+                    [src_p],
+                    out_dir,
+                    prop_name=pname,
+                    active_profile=active_profile,
+                    target_height=h,
+                    max_faces=mf,
+                    pipe=pipe,
+                )
+            )
+
+    preview_png = os.path.join(out_dir, "props", "props_mega_preview.png")
+    try:
+        _render_props_preview(glbs, preview_png)
+    except Exception as exc:
+        print(f"[PREVIEW WARN] {exc}")
+
+    res = {"cutouts": cutouts, "motions": motions, "glbs": glbs, "preview": preview_png}
+    print("MEGA_PACK_DONE:", res)
+    return res
