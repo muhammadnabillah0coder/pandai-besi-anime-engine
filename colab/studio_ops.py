@@ -302,6 +302,7 @@ def _ensure_hunyuan3d(model_id: str):
     core_pkgs = [
         "huggingface_hub",
         "trimesh",
+        "pymeshlab",
         "rembg",
         "onnxruntime",
         "diffusers",
@@ -310,6 +311,7 @@ def _ensure_hunyuan3d(model_id: str):
         "einops",
         "omegaconf",
         "scikit-image",
+        "opencv-python-headless",
         "pyyaml",
         "pygltflib",
         "timm",
