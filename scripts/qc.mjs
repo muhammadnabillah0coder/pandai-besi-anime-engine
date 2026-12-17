@@ -12,8 +12,8 @@ const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 export function validateProject({ shotlist, palette, colorScript }) {
   const errors = [];
 
-  if (shotlist.masterFps !== 24) {
-    errors.push(`masterFps must be 24, got ${shotlist.masterFps}`);
+  if (![24, 60].includes(shotlist.masterFps)) {
+    errors.push(`masterFps must be 24 or 60, got ${shotlist.masterFps}`);
   }
   if (!Array.isArray(shotlist.masterResolution) || shotlist.masterResolution[0] !== 1920 || shotlist.masterResolution[1] !== 1080) {
     errors.push(`masterResolution must be [1920, 1080]`);
@@ -35,11 +35,12 @@ export function validateProject({ shotlist, palette, colorScript }) {
   const shots = shotlist.shots || [];
   if (shots.length === 0) errors.push('shotlist.shots cannot be empty');
 
+  const masterFps = shotlist.masterFps || 24;
   let sakugaCount = 0;
   for (const s of shots) {
-    const expectedFrames = Math.round((s.durationSec || 0) * 24);
+    const expectedFrames = Math.round((s.durationSec || 0) * masterFps);
     if (s.totalFrames !== expectedFrames) {
-      errors.push(`Cut ${s.cut}: totalFrames (${s.totalFrames}) !== durationSec * 24 (${expectedFrames})`);
+      errors.push(`Cut ${s.cut}: totalFrames (${s.totalFrames}) !== durationSec * ${masterFps} (${expectedFrames})`);
     }
     if (!s.isSakuga && (s.fov < 22 || s.fov > 28)) {
       errors.push(`Cut ${s.cut}: non-sakuga FOV ${s.fov}° violates telephoto discipline (22°–28°)`);

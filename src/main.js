@@ -66,6 +66,15 @@ async function boot() {
     });
   }
 
+  function activeMasterFps() {
+    return activeShotlist.masterFps || 24;
+  }
+
+  function updatePlayButtonLabel() {
+    if (!btnPlay) return;
+    btnPlay.textContent = playing ? 'Pause' : `Play ${activeMasterFps()}fps`;
+  }
+
   function drawCurrent() {
     const shot = currentShot();
     const res = engine.renderFrame(shot.cut, activeFrame);
@@ -73,13 +82,17 @@ async function boot() {
       scrubber.max = String(shot.totalFrames - 1);
       scrubber.value = String(activeFrame);
       frameLabel.textContent = `Cut ${shot.cut} — Frame ${activeFrame}/${shot.totalFrames - 1} (${res.tCam.toFixed(2)}s)`;
-      metaLabel.textContent = `Stage ${shot.stage || 'plaza'} | FOV ${shot.fov}° | charFps ${shot.charFps}${shot.isSakuga ? ' | SAKUGA' : ''}`;
+      metaLabel.textContent = `Stage ${shot.stage || 'plaza'} | ${activeMasterFps()}fps | FOV ${shot.fov}° | charFps ${shot.charFps}${shot.isSakuga ? ' | SAKUGA' : ''}`;
     }
   }
 
   if (!isRenderMode && shotlistSelect) {
     shotlistSelect.value = activeShotlist === showcaseShotlist ? 'showcase' : 'pilot';
     shotlistSelect.addEventListener('change', async () => {
+      if (playing) {
+        playing = false;
+        clearInterval(playHandle);
+      }
       const next = SHOTLISTS[shotlistSelect.value] || pilotShotlist;
       activeShotlist = next;
       await engine.setShotlist(next);
@@ -87,6 +100,7 @@ async function boot() {
       activeCutIdx = 0;
       activeFrame = 0;
       populateCuts();
+      updatePlayButtonLabel();
       drawCurrent();
     });
   }
@@ -117,7 +131,7 @@ async function boot() {
 
     btnPlay.addEventListener('click', () => {
       playing = !playing;
-      btnPlay.textContent = playing ? 'Pause' : 'Play 24fps';
+      updatePlayButtonLabel();
       if (!playing) {
         clearInterval(playHandle);
         return;
@@ -130,8 +144,9 @@ async function boot() {
           activeFrame = 0;
         }
         drawCurrent();
-      }, 1000 / 24);
+      }, 1000 / activeMasterFps());
     });
+    updatePlayButtonLabel();
   }
 
   if (!isRenderMode && vrmDropzone) {

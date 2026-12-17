@@ -191,6 +191,19 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
     }
   }
 
+  const restPose = res.skeleton.bones.map((b) => ({
+    bone: b,
+    pos: b.position.clone(),
+    quat: b.quaternion.clone(),
+  }));
+
+  function resetSkeletonPose() {
+    for (const r of restPose) {
+      r.bone.position.copy(r.pos);
+      r.bone.quaternion.copy(r.quat);
+    }
+  }
+
   const mixer = new THREE.AnimationMixer(rootBone);
   const clipCache = new Map([[bvhUrl, res.clip]]);
   let activeClip = res.clip;
@@ -206,9 +219,10 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
       clipCache.set(nextUrl, nextClip);
     }
     if (nextClip !== activeClip) {
-      activeAction.stop();
+      mixer.stopAllAction();
+      resetSkeletonPose();
       activeClip = nextClip;
-      activeAction = mixer.clipAction(activeClip);
+      activeAction = mixer.clipAction(activeClip).reset();
       activeAction.play();
     }
   }
@@ -227,9 +241,10 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
     setMotionSync(nextUrl) {
       const nextClip = clipCache.get(nextUrl);
       if (nextClip && nextClip !== activeClip) {
-        activeAction.stop();
+        mixer.stopAllAction();
+        resetSkeletonPose();
         activeClip = nextClip;
-        activeAction = mixer.clipAction(activeClip);
+        activeAction = mixer.clipAction(activeClip).reset();
         activeAction.play();
       }
     },
@@ -239,6 +254,9 @@ export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
     },
     seek(tChar) {
       const wrapped = activeClip.duration > 0 ? tChar % activeClip.duration : 0;
+      resetSkeletonPose();
+      activeAction.reset();
+      activeAction.play();
       mixer.setTime(wrapped);
       // Cancel BVHLoader's OFFSET + Yposition double height & keep lateral drift framed
       if (restOffsetY > 0.05) {

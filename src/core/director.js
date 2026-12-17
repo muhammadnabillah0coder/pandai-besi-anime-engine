@@ -260,11 +260,14 @@ export async function createAnimeEngine({
   const CAST_URLS = {
     elara_front: `${assetBase}settei/elara/front_cutout.png`,
     elara_34: `${assetBase}settei/elara/three_quarter_cutout.png`,
+    elara_back: `${assetBase}settei/elara/back_cutout.png`,
     vargas_front: `${assetBase}settei/vargas/front_cutout.png`,
     vargas_34: `${assetBase}settei/vargas/three_quarter_cutout.png`,
+    vargas_bust: `${assetBase}settei/vargas/bust_cutout.png`,
     kaelen_front: `${assetBase}settei/kaelen/front_cutout.png`,
     kaelen_34: `${assetBase}settei/kaelen/three_quarter_cutout.png`,
     kaelen_bust: `${assetBase}settei/kaelen/bust_cutout.png`,
+    kaelen_action_pose: `${assetBase}settei/kaelen/action_pose_cutout.png`,
   };
   const castSprites = new Map();
   const texLoader = new THREE.TextureLoader();
@@ -289,7 +292,12 @@ export async function createAnimeEngine({
     smithy_anvil: { base: '#5E6673', shadow: '#2E3440', rim: '#FFD28E', line: '#262936' },
     father_sword: { base: '#C8D2DE', shadow: '#6E7A8E', rim: '#FFE7A8', line: '#262936' },
     rusty_sword: { base: '#7A5442', shadow: '#462D24', rim: '#E8A878', line: '#2C201D' },
+    broken_vargas_sword: { base: '#BCC7D6', shadow: '#606B7E', rim: '#FFE7A8', line: '#262936' },
     coin_pouch: { base: '#8B5A38', shadow: '#4F3120', rim: '#FFD28E', line: '#2C201D' },
+    iron_golem_action: { base: golemPal.armorBase, shadow: golemPal.armorShadow, rim: golemPal.rimHex, line: golemPal.lineArmor },
+    kaelen_3d: { base: palette.characters.kaelen.apronBase, shadow: palette.characters.kaelen.apronShadow, rim: palette.characters.kaelen.rimHex, line: palette.characters.kaelen.lineCostume },
+    vargas_3d: { base: '#C6CED8', shadow: '#6E788A', rim: '#FFE0A3', line: '#262936' },
+    elara_3d: { base: '#4D7354', shadow: '#2E4735', rim: '#FFE0A3', line: '#2C201D' },
   };
   const propLibrary = new Map();
 
@@ -378,15 +386,17 @@ export async function createAnimeEngine({
       if (bvhRigActor) bvhRigActor.setLightDir(preset.sunDir);
     }
 
-    // 1. Camera & Satsuei particles strictly at 24 fps smooth
-    const tCam = camTime(frameIndex);
-    applyCameraToThree(camera, shot, frameIndex);
+    const masterFps = activeShotlist.masterFps || 24;
+
+    // 1. Camera & Satsuei particles strictly smooth at masterFps (24 or 60 fps)
+    const tCam = camTime(frameIndex, masterFps);
+    applyCameraToThree(camera, shot, frameIndex, masterFps);
     dust.seek(tCam);
 
     // 2. Character time quantized to charFps + hitstop
-    const tChar = charTime(frameIndex, shot);
+    const tChar = charTime(frameIndex, shot, masterFps);
     const viseme = sampleDiscreteViseme(shot.lipTrack, frameIndex);
-    const blink = sampleBlinkState(frameIndex, seedFromCut(shot.cut));
+    const blink = sampleBlinkState(frameIndex, seedFromCut(shot.cut), masterFps);
 
     // Toggle active Kaelen actor: VRM 3D rig OR BVH 3D Cel-Rig (Colab Opsi 3) OR 2D cutout
     const mode = shot.kaelenMode || 'dialogue';

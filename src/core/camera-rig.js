@@ -14,10 +14,11 @@ export function distanceForFrameHeight(frameHeight, fovDeg = 24) {
 }
 
 /** Pure pose computation (testable without WebGL). */
-export function computeCameraState(shot, frameIndex) {
-  const totalFrames = Math.max(1, shot.totalFrames || Math.round((shot.durationSec || 3) * 24));
-  const t = camTime(frameIndex);
-  const duration = totalFrames / 24;
+export function computeCameraState(shot, frameIndex, masterFps = 24) {
+  const fps = Math.max(1, masterFps);
+  const totalFrames = Math.max(1, shot.totalFrames || Math.round((shot.durationSec || 3) * fps));
+  const t = camTime(frameIndex, fps);
+  const duration = totalFrames / fps;
   const u = Math.max(0, Math.min(1, duration > 0 ? t / duration : 0));
 
   const cam = shot.camera || {};
@@ -57,8 +58,8 @@ export function computeCameraState(shot, frameIndex) {
 }
 
 /** Apply computed camera state onto a Three.js PerspectiveCamera. */
-export function applyCameraToThree(camera, shot, frameIndex) {
-  const st = computeCameraState(shot, frameIndex);
+export function applyCameraToThree(camera, shot, frameIndex, masterFps = 24) {
+  const st = computeCameraState(shot, frameIndex, masterFps);
   if (camera.fov !== st.fov) {
     camera.fov = st.fov;
     camera.updateProjectionMatrix();

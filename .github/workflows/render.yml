@@ -36,10 +36,10 @@ jobs:
         run: npm run render -- --verify-determinism
       - name: Mux Pilot 1080p MP4 (-14 LUFS) & QC Contact Sheet
         run: npm run mux
-      - name: Render Episode 1 Showcase 1080p 24fps (4 Stages, 7 3D Props, 4 BVH)
+      - name: Render Episode 1 Showcase 1080p 60fps (4 Stages, 12 3D Props, 60fps BVH)
         run: npm run render -- --shotlist showcase --framesDir frames_showcase --verify-determinism
-      - name: Mux Episode 1 Showcase MP4 & QC Sheet
-        run: npm run mux -- --framesDir frames_showcase --out out/ep01_showcase_1080p.mp4 --sheet out/ep01_showcase_8frame_qc.jpg --picks 12,36,68,116,132,165,167,220
+      - name: Mux Episode 1 Showcase 60fps MP4 & QC Sheet
+        run: npm run mux -- --framesDir frames_showcase --fps 60 --out out/ep01_showcase_1080p.mp4 --sheet out/ep01_showcase_8frame_qc.jpg --picks 10,50,95,130,175,246,295,335
       - name: Verify MP4 specs via ffprobe & ebur128
         run: |
           ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/pilot_1080p.mp4

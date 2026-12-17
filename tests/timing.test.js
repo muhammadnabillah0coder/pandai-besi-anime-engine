@@ -55,4 +55,17 @@ describe('timing & decoupled framerate quantization', () => {
     expect(sampleDiscreteViseme([0, 1, 2], 1)).toBe(1);
     expect(sampleDiscreteViseme([0, 1, 2], 99)).toBe(2);
   });
+
+  it('supports native 60 fps master timing alongside 30/60 fps character stepping', () => {
+    expect(camTime(0, 60)).toBe(0);
+    expect(camTime(30, 60)).toBeCloseTo(0.5, 6);
+    expect(camTime(60, 60)).toBeCloseTo(1.0, 6);
+
+    const smooth60 = { charFps: 60 };
+    expect(charTime(1, smooth60, 60)).toBeGreaterThan(charTime(0, smooth60, 60));
+
+    const step30 = { charFps: 30 };
+    expect(charTime(0, step30, 60)).toBe(charTime(1, step30, 60));
+    expect(charTime(2, step30, 60)).toBeGreaterThan(charTime(1, step30, 60));
+  });
 });

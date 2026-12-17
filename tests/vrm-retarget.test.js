@@ -21,7 +21,17 @@ describe('VRM / BVH motion retargeting', () => {
   });
 
   it('parses all Colab-generated BVH clips cleanly with Three.js BVHLoader', () => {
-    for (const fn of ['kaelen_strike.bvh', 'kaelen_walk.bvh', 'vargas_stance.bvh', 'kaelen_dodge.bvh']) {
+    const bvhFiles = [
+      'kaelen_strike.bvh',
+      'kaelen_walk.bvh',
+      'vargas_stance.bvh',
+      'kaelen_dodge.bvh',
+      'kaelen_forge_60fps.bvh',
+      'kaelen_run_60fps.bvh',
+      'vargas_slash_60fps.bvh',
+      'golem_slam_60fps.bvh',
+    ];
+    for (const fn of bvhFiles) {
       const bvhText = fs.readFileSync(path.resolve(`assets/motions/${fn}`), 'utf8');
       const parsed = new BVHLoader().parse(bvhText);
       expect(parsed.skeleton.bones.length).toBeGreaterThanOrEqual(12);

@@ -28,22 +28,22 @@ export function seedFromCut(cutId) {
   return h || 1;
 }
 
-/** Smooth camera / Satsuei clock strictly bound to frameIndex (24 fps). */
-export function camTime(frameIndex) {
-  return Math.max(0, frameIndex) / FPS_MASTER;
+/** Smooth camera / Satsuei clock strictly bound to frameIndex (24 fps or 60 fps master). */
+export function camTime(frameIndex, masterFps = FPS_MASTER) {
+  return Math.max(0, frameIndex) / Math.max(1, masterFps);
 }
 
 /**
  * Quantized character clock:
  * - Freezes on hitstop.startFrame while inside [startFrame, endFrame]
- * - Steps at shot.charFps (8 = on threes, 12 = on twos, 24 = sakuga on ones)
+ * - Steps at shot.charFps (8 = on threes, 12 = on twos, 24/60 = smooth on ones)
  */
-export function charTime(frameIndex, shot = {}) {
+export function charTime(frameIndex, shot = {}, masterFps = FPS_MASTER) {
   const fRaw = Math.max(0, Math.floor(frameIndex));
   const hs = shot.hitstop;
   const effectiveFrame =
     hs && fRaw >= hs.startFrame && fRaw <= hs.endFrame ? hs.startFrame : fRaw;
-  const tRaw = effectiveFrame / FPS_MASTER;
+  const tRaw = effectiveFrame / Math.max(1, masterFps);
   const step = shot.charFps || 12;
   return Math.floor(tRaw * step + 1e-7) / step;
 }
@@ -70,10 +70,11 @@ export function sampleDiscreteViseme(lipTrack, frameIndex) {
   return v === 1 || v === 2 ? v : 0;
 }
 
-/** Deterministic 3-frame anime blink cycle (0=open, 1=half, 2=closed). */
-export function sampleBlinkState(frameIndex, seed = 101) {
+/** Deterministic 3-state anime blink cycle (0=open, 1=half, 2=closed), scaled cleanly for 24/60fps. */
+export function sampleBlinkState(frameIndex, seed = 101, masterFps = FPS_MASTER) {
+  const f24 = Math.floor((Math.max(0, frameIndex) * 24) / Math.max(1, masterFps));
   const cycle = 66 + (seed % 24);
-  const local = Math.floor(frameIndex + (seed % 31)) % cycle;
+  const local = Math.floor(f24 + (seed % 31)) % cycle;
   if (local === cycle - 3 || local === cycle - 1) return 1;
   if (local === cycle - 2) return 2;
   return 0;

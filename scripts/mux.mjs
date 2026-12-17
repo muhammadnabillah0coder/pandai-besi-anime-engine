@@ -23,9 +23,10 @@ const sfxPath = path.resolve('assets/audio/sfx_impact.wav');
 const outMp4 = path.resolve(getArg('--out', 'out/pilot_1080p.mp4'));
 const outSheet = path.resolve(getArg('--sheet', 'out/pilot_8frame_qc.jpg'));
 const picksArg = getArg('--picks', '');
+const masterFps = Number(getArg('--fps', '24')) || 24;
 
 const totalFrames = fs.readdirSync(framesDir).filter((f) => f.endsWith('.png')).length;
-const totalSec = Math.max(1, totalFrames / 24);
+const totalSec = Math.max(1, totalFrames / masterFps);
 
 const filterAudio = [
   '[1:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=1.35[vo]',
@@ -39,7 +40,7 @@ execFileSync(
   [
     '-y',
     '-loglevel', 'error',
-    '-framerate', '24',
+    '-framerate', String(masterFps),
     '-i', path.join(framesDir, 'frame_%04d.png'),
     '-i', voPath,
     '-i', bgmPath,
@@ -47,6 +48,7 @@ execFileSync(
     '-filter_complex', filterAudio,
     '-map', '0:v',
     '-map', '[aout]',
+    '-r', String(masterFps),
     '-c:v', 'libx264',
     '-preset', 'medium',
     '-crf', '16',
