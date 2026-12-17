@@ -1,8 +1,8 @@
 /**
- * Layered 2D Cutout Actor (Blueprint §3 + §5.2):
- * - Stacks base body/portrait plane with pixel-aligned discrete mouth (3 states)
- *   and eye-blink (3 states) overlays at zero cross-fade.
- * - Optional sakuga smear overlay mesh toggled strictly on shot.smearFrames.
+ * Layered 2D Cutout & Multi-Frame Sakuga Cel Sequence Actor (Blueprint §3 + §5.2):
+ * - Mode A (Portrait Dialogue): base portrait + discrete mouth (3) & eye-blink (3) overlays.
+ * - Mode B (Multi-Keyframe Sakuga Cel): swaps preloaded keyframe drawings (`sequenceUrls[]`)
+ *   deterministically by charTime / sequenceFps rather than sliding 1 static PNG.
  */
 
 import * as THREE from 'three';
@@ -18,7 +18,8 @@ async function loadAlphaTexture(loader, url) {
 
 export async function createCutoutActor({
   name = 'Kaelen_2D',
-  baseUrl,
+  baseUrl = null,
+  sequenceUrls = null,
   width = 2.2,
   height = 2.2,
   mouthUrls = null,
@@ -29,12 +30,18 @@ export async function createCutoutActor({
   const root = new THREE.Group();
   root.name = name;
 
-  const baseTex = await loadAlphaTexture(loader, baseUrl);
+  let seqTextures = null;
+  if (Array.isArray(sequenceUrls) && sequenceUrls.length > 0) {
+    seqTextures = await Promise.all(sequenceUrls.map((u) => loadAlphaTexture(loader, u)));
+  }
+
+  const initialTex = seqTextures ? seqTextures[0] : await loadAlphaTexture(loader, baseUrl);
   const baseMat = new THREE.MeshBasicMaterial({
-    map: baseTex,
+    map: initialTex,
     transparent: true,
     alphaTest: 0.04,
     depthWrite: true,
+    side: THREE.DoubleSide,
     toneMapped: false,
   });
   const baseMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), baseMat);
@@ -93,6 +100,23 @@ export async function createCutoutActor({
   return {
     root,
     smearMesh,
+    get sequenceLength() {
+      return seqTextures ? seqTextures.length : 1;
+    },
+    setSequenceIndex(idx) {
+      if (!seqTextures || seqTextures.length === 0) return;
+      const safe = Math.max(0, Math.min(seqTextures.length - 1, Math.floor(idx)));
+      if (baseMat.map !== seqTextures[safe]) {
+        baseMat.map = seqTextures[safe];
+        baseMat.needsUpdate = true;
+      }
+    },
+    seekSequence(tChar, seqFps = 6) {
+      if (!seqTextures || seqTextures.length === 0) return;
+      const rawIdx = Math.floor(Math.max(0, tChar) * seqFps);
+      const clamped = Math.min(seqTextures.length - 1, rawIdx);
+      this.setSequenceIndex(clamped);
+    },
     setMouth(idx) {
       if (!mouthMat || !mouthTextures) return;
       const clamped = idx === 1 || idx === 2 ? idx : 0;

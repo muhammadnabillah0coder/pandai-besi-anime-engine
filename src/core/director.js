@@ -17,7 +17,7 @@ import {
   sampleDiscreteViseme,
   seedFromCut,
 } from './timing.js';
-import { applyCameraToThree } from './camera-rig.js';
+import { applyCameraToThree, resolveShotFov } from './camera-rig.js';
 import { createBijutsuStage } from '../stage/multiplane.js';
 import { createCutoutActor } from '../stage/cutout-actor.js';
 import { createBvhRigActor } from '../stage/bvh-rig-actor.js';
@@ -69,7 +69,7 @@ function createDustParticles(count = 45, seed = 777) {
 
 function createShockwaveRing() {
   const group = new THREE.Group();
-  const ringGeom = new THREE.RingGeometry(0.45, 0.56, 48);
+  const ringGeom = new THREE.RingGeometry(0.52, 0.555, 64);
   const ringMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#FFC64D'),
     transparent: true,
@@ -162,17 +162,15 @@ export async function createAnimeEngine({
   scene.add(plazaStage);
 
   const stageGroups = new Map([['plaza', plazaStage]]);
-  const EXTRA_STAGE_SPECS = {
-    guild_hall: `${assetBase}bijutsu/guild_hall/mid.webp`,
-    smithy: `${assetBase}bijutsu/smithy/mid.webp`,
-    street: `${assetBase}bijutsu/street/mid.webp`,
-  };
+  const BOOK_STAGE_IDS = new Set(['guild_hall', 'smithy', 'street', 'plaza_v2']);
   async function ensureStage(stageId) {
     if (!stageId || stageGroups.has(stageId)) return;
-    const url = EXTRA_STAGE_SPECS[stageId];
-    if (!url) return;
+    const folder = stageId === 'plaza_v2' ? 'plaza' : stageId;
+    if (!BOOK_STAGE_IDS.has(stageId)) return;
     const st = await createBijutsuStage([
-      { name: `${stageId}_bg`, url, x: 0, y: 1.9, z: -2.6, width: 11.8, height: 6.64, renderOrder: 0 },
+      { name: `${stageId}_sky`, url: `${assetBase}bijutsu/${folder}/sky.webp`, x: 0, y: 2.8, z: -6.2, width: 26.0, height: 14.6, renderOrder: 0 },
+      { name: `${stageId}_mid`, url: `${assetBase}bijutsu/${folder}/mid.webp`, depthUrl: `${assetBase}bijutsu/${folder}/depth.webp`, depthScale: 1.45, x: 0, y: 2.35, z: -2.4, width: 17.6, height: 9.9, renderOrder: 1 },
+      { name: `${stageId}_fg`, url: `${assetBase}bijutsu/${folder}/fg.webp`, x: 0, y: 1.55, z: 1.35, width: 6.4, height: 3.6, transparent: true, opacity: 0.92, renderOrder: 28 },
     ]);
     st.visible = false;
     scene.add(st);
@@ -241,6 +239,34 @@ export async function createAnimeEngine({
   });
   scene.add(kaelenAction.root);
 
+  const kaelenSakugaSeq = await createCutoutActor({
+    name: 'Kaelen_SakugaSeq',
+    sequenceUrls: [
+      `${assetBase}settei/kaelen/seq_smash_01.webp`,
+      `${assetBase}settei/kaelen/seq_smash_02.webp`,
+      `${assetBase}settei/kaelen/seq_smash_03.webp`,
+      `${assetBase}settei/kaelen/seq_smash_04.webp`,
+    ],
+    width: 2.45,
+    height: 2.45,
+  });
+  kaelenSakugaSeq.root.visible = false;
+  scene.add(kaelenSakugaSeq.root);
+
+  const golem2dTex = await new THREE.TextureLoader().loadAsync(`${assetBase}settei/golem/slam_pose.webp`);
+  golem2dTex.colorSpace = THREE.SRGBColorSpace;
+  const golem2dMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.1, 4.1),
+    new THREE.MeshBasicMaterial({ map: golem2dTex, transparent: true, alphaTest: 0.05, depthWrite: true, side: THREE.DoubleSide, toneMapped: false })
+  );
+  golem2dMesh.name = 'IronGolem_Cel2D';
+  golem2dMesh.position.set(0, 2.05, 0);
+  golem2dMesh.renderOrder = 13;
+  const golem2dGroup = new THREE.Group();
+  golem2dGroup.add(golem2dMesh);
+  golem2dGroup.visible = false;
+  scene.add(golem2dGroup);
+
   // 3B. Articulated 3D Cel-Shaded BVH Skeleton Actor (from Colab Opsi 3)
   let bvhRigActor = null;
   try {
@@ -261,13 +287,27 @@ export async function createAnimeEngine({
     elara_front: `${assetBase}settei/elara/front_cutout.png`,
     elara_34: `${assetBase}settei/elara/three_quarter_cutout.png`,
     elara_back: `${assetBase}settei/elara/back_cutout.png`,
+    elara_expr_worried: `${assetBase}settei/elara/expr_worried.webp`,
+    elara_expr_alarmed: `${assetBase}settei/elara/expr_alarmed.webp`,
     vargas_front: `${assetBase}settei/vargas/front_cutout.png`,
     vargas_34: `${assetBase}settei/vargas/three_quarter_cutout.png`,
     vargas_bust: `${assetBase}settei/vargas/bust_cutout.png`,
+    vargas_expr_smug: `${assetBase}settei/vargas/expr_smug.webp`,
+    vargas_expr_shout: `${assetBase}settei/vargas/expr_shout.webp`,
+    vargas_seq_slash: `${assetBase}settei/vargas/seq_slash_01.webp`,
     kaelen_front: `${assetBase}settei/kaelen/front_cutout.png`,
     kaelen_34: `${assetBase}settei/kaelen/three_quarter_cutout.png`,
     kaelen_bust: `${assetBase}settei/kaelen/bust_cutout.png`,
     kaelen_action_pose: `${assetBase}settei/kaelen/action_pose_cutout.png`,
+    kaelen_expr_determined: `${assetBase}settei/kaelen/expr_determined.webp`,
+    kaelen_expr_shout: `${assetBase}settei/kaelen/expr_shout.webp`,
+    kaelen_expr_strained: `${assetBase}settei/kaelen/expr_strained.webp`,
+    kaelen_expr_shocked: `${assetBase}settei/kaelen/expr_shocked.webp`,
+    kaelen_seq_01: `${assetBase}settei/kaelen/seq_smash_01.webp`,
+    kaelen_seq_02: `${assetBase}settei/kaelen/seq_smash_02.webp`,
+    kaelen_seq_03: `${assetBase}settei/kaelen/seq_smash_03.webp`,
+    kaelen_seq_04: `${assetBase}settei/kaelen/seq_smash_04.webp`,
+    golem_slam_pose: `${assetBase}settei/golem/slam_pose.webp`,
   };
   const castSprites = new Map();
   const texLoader = new THREE.TextureLoader();
@@ -278,7 +318,7 @@ export async function createAnimeEngine({
     tex.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(2.3, 2.3),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthWrite: true, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthWrite: true, side: THREE.DoubleSide, toneMapped: false })
     );
     mesh.name = `Cast_${id}`;
     mesh.renderOrder = 14;
@@ -326,6 +366,21 @@ export async function createAnimeEngine({
     propLibrary.set(id, root);
   }
 
+  const vrmCastCache = new Map();
+  async function ensureVrmSpec(spec) {
+    if (!spec?.id || !spec?.vrmUrl || vrmCastCache.has(spec.id)) return;
+    const actor = await createVrmActor({
+      vrmUrl: `${assetBase}${spec.vrmUrl}`,
+      bvhUrl: spec.bvhUrl ? `${assetBase}${spec.bvhUrl}` : null,
+      outlineColor: palette.characters.kaelen.lineCostume,
+    });
+    if (spec.rightHandProp) await actor.attachHandProp('right', `${assetBase}props/${spec.rightHandProp}.glb`, spec.rightHandOpts || {});
+    if (spec.leftHandProp) await actor.attachHandProp('left', `${assetBase}props/${spec.leftHandProp}.glb`, spec.leftHandOpts || {});
+    actor.root.visible = false;
+    scene.add(actor.root);
+    vrmCastCache.set(spec.id, actor);
+  }
+
   async function preloadForShotlist(sl) {
     const tasks = [];
     for (const s of sl?.shots || []) {
@@ -333,6 +388,7 @@ export async function createAnimeEngine({
       if (s.bvhUrl && bvhRigActor) tasks.push(bvhRigActor.preloadMotion(`${assetBase}${s.bvhUrl}`));
       for (const c of s.cast || []) tasks.push(ensureCast(c.id));
       for (const pr of s.props || []) tasks.push(ensureProp(pr.id));
+      for (const va of s.vrmActors || []) tasks.push(ensureVrmSpec(va));
     }
     await Promise.all(tasks);
   }
@@ -380,7 +436,12 @@ export async function createAnimeEngine({
     }
 
     const preset = colorScript.presets[shot.colorPreset] || colorScript.presets.morning_plaza_tension;
-    satsuei.applyColorPreset(preset);
+    const isTele = typeof shot.lensPreset === 'string' && shot.lensPreset.startsWith('tele_');
+    const satsueiSpec = {
+      bokeh: isTele ? 0.45 : 0.0,
+      ...(shot.satsuei || {}),
+    };
+    satsuei.applyColorPreset(preset, satsueiSpec);
     if (preset.sunDir) {
       for (const m of celMats) m.uniforms.uLightDir.value.set(...preset.sunDir).normalize();
       if (bvhRigActor) bvhRigActor.setLightDir(preset.sunDir);
@@ -398,12 +459,14 @@ export async function createAnimeEngine({
     const viseme = sampleDiscreteViseme(shot.lipTrack, frameIndex);
     const blink = sampleBlinkState(frameIndex, seedFromCut(shot.cut), masterFps);
 
-    // Toggle active Kaelen actor: VRM 3D rig OR BVH 3D Cel-Rig (Colab Opsi 3) OR 2D cutout
+    // Toggle active Kaelen actor: VRM 3D rig OR BVH 3D Cel-Rig OR Multi-Frame Sakuga Sequence OR 2D Cutout
     const mode = shot.kaelenMode || 'dialogue';
     const useVrm = Boolean(vrmActor && (shot.actorType === 'vrm_3d' || vrmActor.forceActive));
     const useBvhRig = Boolean(!useVrm && bvhRigActor && mode === 'bvh_rig');
-    kaelenDialogue.root.visible = !useVrm && !useBvhRig && mode === 'dialogue';
-    kaelenAction.root.visible = !useVrm && !useBvhRig && mode === 'action';
+    const useSakugaSeq = Boolean(!useVrm && !useBvhRig && mode === 'sakuga_seq');
+    kaelenDialogue.root.visible = !useVrm && !useBvhRig && !useSakugaSeq && mode === 'dialogue';
+    kaelenAction.root.visible = !useVrm && !useBvhRig && !useSakugaSeq && mode === 'action';
+    kaelenSakugaSeq.root.visible = useSakugaSeq;
 
     if (bvhRigActor) {
       bvhRigActor.root.visible = useBvhRig;
@@ -421,14 +484,31 @@ export async function createAnimeEngine({
       }
     }
 
-    // Position secondary 2D character cast cutouts for this cut
+    // Position Multi-VRM cast actors (if declared in shot.vrmActors)
+    for (const va of vrmCastCache.values()) va.root.visible = false;
+    for (const vSpec of shot.vrmActors || []) {
+      const va = vrmCastCache.get(vSpec.id);
+      if (!va) continue;
+      va.root.visible = true;
+      if (vSpec.bvhUrl) va.setMotionSync(`${assetBase}${vSpec.bvhUrl}`);
+      if (vSpec.keys) {
+        const vp = evalKeyframedPose(vSpec.keys, tChar);
+        va.root.position.set(vp.x ?? 0, vp.y ?? 0, vp.z ?? 0);
+        va.root.rotation.y = vp.rotY ?? 0;
+      }
+      va.seek(tChar, vSpec.talking ? viseme : 0, blink, vSpec.expression || null);
+    }
+
+    // Position secondary 2D character cast & timed expression cutouts
     for (const sp of castSprites.values()) sp.visible = false;
     for (const c of shot.cast || []) {
+      if (c.startFrame !== undefined && frameIndex < c.startFrame) continue;
+      if (c.endFrame !== undefined && frameIndex > c.endFrame) continue;
       const sp = castSprites.get(c.id);
       if (!sp) continue;
       sp.visible = true;
       sp.position.set(c.x ?? 0, c.y ?? 1.15, c.z ?? 0);
-      sp.rotation.y = c.rotY ?? 0;
+      sp.rotation.set(c.rotX ?? 0, c.rotY ?? 0, c.rotZ ?? 0);
       sp.scale.setScalar(c.scale ?? 1);
     }
 
@@ -451,11 +531,19 @@ export async function createAnimeEngine({
           vrmActor.root.position.set(kp.x, kp.y, kp.z);
           vrmActor.root.rotation.y = kp.rotY ?? 0.65;
         }
-        vrmActor.seek(tChar, mode === 'dialogue' ? viseme : 0, blink);
+        vrmActor.seek(tChar, mode === 'dialogue' ? viseme : 0, blink, shot.vrmExpression || null);
       }
     }
 
-    if (!useVrm && !useBvhRig) {
+    if (useSakugaSeq) {
+      if (shot.kaelenKeys) {
+        const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
+        kaelenSakugaSeq.root.position.set(kp.x, kp.y, kp.z);
+        kaelenSakugaSeq.root.rotation.set(kp.rotX ?? 0, kp.rotY ?? 0, kp.rotZ ?? 0);
+        kaelenSakugaSeq.root.scale.set(kp.scaleX ?? 1, kp.scaleY ?? 1, 1);
+      }
+      kaelenSakugaSeq.seekSequence(tChar, shot.seqFps ?? 5.5);
+    } else if (!useVrm && !useBvhRig && (mode === 'dialogue' || mode === 'action')) {
       const activeKaelen = mode === 'dialogue' ? kaelenDialogue : kaelenAction;
       if (shot.kaelenKeys) {
         const kp = evalKeyframedPose(shot.kaelenKeys, tChar);
@@ -472,19 +560,22 @@ export async function createAnimeEngine({
       }
     }
 
+    const useGolem2d = shot.golemMode === 'cel_2d';
+    golemGroup.visible = false;
+    golem2dGroup.visible = false;
     if (shot.golemKeys) {
       const gp = evalKeyframedPose(shot.golemKeys, tChar);
-      golemGroup.visible = true;
-      golemGroup.position.set(gp.x, gp.y, gp.z);
-      golemGroup.rotation.y = gp.rotY ?? -0.28;
-      golemGroup.rotation.z = gp.rotZ ?? 0;
-      golemGroup.scale.setScalar(gp.scaleX ?? 1);
-    } else {
-      golemGroup.visible = false;
+      const targetGolem = useGolem2d ? golem2dGroup : golemGroup;
+      targetGolem.visible = true;
+      targetGolem.position.set(gp.x, gp.y, gp.z);
+      targetGolem.rotation.y = gp.rotY ?? (useGolem2d ? 0 : -0.28);
+      targetGolem.rotation.z = gp.rotZ ?? 0;
+      targetGolem.scale.setScalar(gp.scaleX ?? 1);
     }
 
+    const isImpactInvert = Array.isArray(shot.impactInvertFrames) && shot.impactInvertFrames.includes(frameIndex);
     shockwave.seek(frameIndex, shot.impactFlash);
-    satsuei.setFrameEffects(frameIndex, impactFlashStrength(frameIndex, shot));
+    satsuei.setFrameEffects(frameIndex, impactFlashStrength(frameIndex, shot), isImpactInvert);
     satsuei.composer.render();
 
     return {

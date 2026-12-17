@@ -30,21 +30,21 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - run: npm test
-      - run: npm run qc && node scripts/qc.mjs shots/ep01-showcase.shotlist.json
+      - run: npm run qc && node scripts/qc.mjs shots/ep01-showcase.shotlist.json && node scripts/qc.mjs shots/v2-anime-benchmark.shotlist.json
       - run: npm run build
       - name: Render Pilot 1080p 24fps PNG sequence & verify determinism
         run: npm run render -- --verify-determinism
       - name: Mux Pilot 1080p MP4 (-14 LUFS) & QC Contact Sheet
         run: npm run mux
-      - name: Render Episode 1 Showcase 1080p 60fps (4 Stages, 12 3D Props, 60fps BVH)
-        run: npm run render -- --shotlist showcase --framesDir frames_showcase --verify-determinism
-      - name: Mux Episode 1 Showcase 60fps MP4 & QC Sheet
-        run: npm run mux -- --framesDir frames_showcase --fps 60 --out out/ep01_showcase_1080p.mp4 --sheet out/ep01_showcase_8frame_qc.jpg --picks 10,50,95,130,175,246,295,335
+      - name: Render Anime v2 Cinematic Benchmark 1080p 60fps (BOOK Depth + Multi-Lens + Sakuga Cel)
+        run: npm run render -- --shotlist v2_anime --framesDir frames_v2 --verify-determinism
+      - name: Mux Anime v2 Cinematic 60fps MP4 & QC Sheet
+        run: npm run mux -- --framesDir frames_v2 --fps 60 --out out/v2_anime_benchmark_1080p.mp4 --sheet out/v2_anime_8frame_qc.jpg --picks 18,90,120,165,245,305,322,332
       - name: Verify MP4 specs via ffprobe & ebur128
         run: |
           ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/pilot_1080p.mp4
-          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/ep01_showcase_1080p.mp4
-          ffmpeg -nostats -i out/pilot_1080p.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | grep -E "Summary:|I:|LRA:|Peak:" | tail -n 6
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,channels,sample_rate -of default=noprint_wrappers=1 out/v2_anime_benchmark_1080p.mp4
+          ffmpeg -nostats -i out/v2_anime_benchmark_1080p.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | grep -E "Summary:|I:|LRA:|Peak:" | tail -n 6
       - name: Upload rendered MP4 & QC sheet artifact
         uses: actions/upload-artifact@v4
         with:
@@ -52,6 +52,6 @@ jobs:
           path: |
             out/pilot_1080p.mp4
             out/pilot_8frame_qc.jpg
-            out/ep01_showcase_1080p.mp4
-            out/ep01_showcase_8frame_qc.jpg
+            out/v2_anime_benchmark_1080p.mp4
+            out/v2_anime_8frame_qc.jpg
           retention-days: 7

@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { LENS_PRESETS, resolveShotFov } from '../src/core/camera-rig.js';
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -42,8 +43,20 @@ export function validateProject({ shotlist, palette, colorScript }) {
     if (s.totalFrames !== expectedFrames) {
       errors.push(`Cut ${s.cut}: totalFrames (${s.totalFrames}) !== durationSec * ${masterFps} (${expectedFrames})`);
     }
-    if (!s.isSakuga && (s.fov < 22 || s.fov > 28)) {
+    if (s.lensPreset) {
+      const lp = LENS_PRESETS[s.lensPreset];
+      const fov = resolveShotFov(s);
+      if (!lp) {
+        errors.push(`Cut ${s.cut}: unknown lensPreset "${s.lensPreset}"`);
+      } else if (!s.isSakuga && (fov < lp.minFov || fov > lp.maxFov)) {
+        errors.push(`Cut ${s.cut}: FOV ${fov}° outside lensPreset "${s.lensPreset}" range (${lp.minFov}°–${lp.maxFov}°)`);
+      }
+    } else if (!s.isSakuga && (s.fov < 22 || s.fov > 28)) {
       errors.push(`Cut ${s.cut}: non-sakuga FOV ${s.fov}° violates telephoto discipline (22°–28°)`);
+    }
+    const roll = s.rollDeg ?? s.camera?.rollFrom ?? 0;
+    if (Math.abs(roll) > 45) {
+      errors.push(`Cut ${s.cut}: rollDeg ${roll}° exceeds anime Dutch angle bound (±45°)`);
     }
     if (s.isSakuga) sakugaCount++;
 

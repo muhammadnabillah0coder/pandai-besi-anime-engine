@@ -1,0 +1,176 @@
+{
+  "episode": "v2-anime-benchmark",
+  "title": "Pandai Besi Anime Engine v2 — Clean Bijutsu BOOK + Multi-Lens + Sakuga Cel (60fps)",
+  "masterResolution": [1920, 1080],
+  "masterFps": 60,
+  "shots": [
+    {
+      "cut": "001",
+      "sourceId": "V2_GUILD_WIDE_24MM",
+      "stage": "guild_hall",
+      "shotType": "ws",
+      "lensPreset": "wide_24",
+      "fov": 53.1,
+      "durationSec": 1.2,
+      "totalFrames": 72,
+      "charFps": 24,
+      "isSakuga": false,
+      "kaelenMode": "none",
+      "colorPreset": "morning_plaza_tension",
+      "satsuei": { "incidentStrength": 0.2, "incidentAngle": 0.72, "incidentPos": [0.85, 0.85], "incidentColor": "#FFE09E", "bokeh": 0.05 },
+      "camera": {
+        "type": "pan_left_push",
+        "from": [0.35, 1.55, 4.9],
+        "to": [-0.25, 1.52, 4.3],
+        "lookFrom": [0.0, 1.45, -1.0],
+        "lookTo": [-0.15, 1.45, -1.0]
+      },
+      "cast": [
+        { "id": "elara_expr_worried", "x": -1.15, "y": 0.74, "z": 1.6, "scale": 0.92, "rotY": 0.12 },
+        { "id": "vargas_seq_slash", "x": 1.15, "y": 1.05, "z": 0.6, "scale": 1.05, "rotY": -0.15 }
+      ],
+      "props": [
+        { "id": "coin_pouch", "x": -0.15, "y": 0.56, "z": 1.75, "rotY": 0.25, "scale": 1.1 }
+      ],
+      "notes": "24mm Wide Clean Guild Hall BOOK + Incident Light + Grounded Props (Zero Duplicate BG Cast)"
+    },
+    {
+      "cut": "002",
+      "sourceId": "V2_SMITHY_TATAMI_50MM",
+      "stage": "smithy",
+      "shotType": "tatami",
+      "lensPreset": "standard_50",
+      "fov": 27,
+      "durationSec": 1.2,
+      "totalFrames": 72,
+      "charFps": 8,
+      "isSakuga": false,
+      "kaelenMode": "none",
+      "colorPreset": "forge_impact_flash",
+      "satsuei": { "incidentStrength": 0.26, "incidentAngle": 0.55, "incidentPos": [0.68, 0.72], "incidentColor": "#FFC978", "bokeh": 0.12 },
+      "camera": {
+        "type": "tatami_pan",
+        "tatami": true,
+        "from": [0.25, 0.92, 4.5],
+        "to": [-0.15, 0.92, 4.1],
+        "lookFrom": [0.0, 0.92, -0.5],
+        "lookTo": [-0.08, 0.92, -0.5]
+      },
+      "cast": [
+        { "id": "kaelen_expr_determined", "x": -0.68, "y": 0.68, "z": 1.4, "scale": 0.68, "rotY": 0.08, "startFrame": 0, "endFrame": 35 },
+        { "id": "kaelen_expr_strained", "x": -0.68, "y": 0.68, "z": 1.4, "scale": 0.68, "rotY": 0.08, "startFrame": 36, "endFrame": 71 }
+      ],
+      "props": [
+        { "id": "smithy_anvil", "x": 0.55, "y": 0.02, "z": 0.6, "rotY": 0.35, "scale": 0.95 },
+        { "id": "rusty_sword", "x": 0.55, "y": 0.88, "z": 0.6, "rotZ": 1.52, "rotY": 0.22, "scale": 0.85 }
+      ],
+      "notes": "50mm Standard Ozu Tatami Shot (0.92m) + Timed Expression Swap + Grounded Anvil/Sword + Window Shaft"
+    },
+    {
+      "cut": "003",
+      "sourceId": "V2_STREET_TELE_DUTCH_85MM",
+      "stage": "street",
+      "shotType": "dutch",
+      "lensPreset": "tele_85",
+      "fov": 16.1,
+      "rollDeg": -16,
+      "durationSec": 1.2,
+      "totalFrames": 72,
+      "charFps": 12,
+      "isSakuga": false,
+      "kaelenMode": "none",
+      "colorPreset": "morning_plaza_tension",
+      "satsuei": { "bokeh": 0.52, "chroma": 0.0022, "incidentStrength": 0.14 },
+      "camera": {
+        "type": "telephoto_dutch_tebure",
+        "tebure": { "amplitude": 0.026, "speed": 2.2 },
+        "from": [-0.25, 1.45, 7.2],
+        "to": [0.15, 1.48, 6.7],
+        "lookFrom": [0.0, 1.38, -0.5],
+        "lookTo": [0.05, 1.40, -0.5]
+      },
+      "cast": [
+        { "id": "elara_expr_alarmed", "x": -0.52, "y": 1.12, "z": 1.0, "scale": 0.68, "rotY": 0.1 },
+        { "id": "vargas_expr_shout", "x": 0.78, "y": 0.90, "z": -0.4, "scale": 0.84, "rotY": -0.14 }
+      ],
+      "notes": "85mm Telephoto Compression + -16deg Dutch Angle + Tebure Handheld + Optical Bokeh"
+    },
+    {
+      "cut": "004",
+      "sourceId": "V2_PLAZA_LOW_ANGLE_28MM",
+      "stage": "plaza_v2",
+      "shotType": "low_angle",
+      "lensPreset": "wide_28",
+      "fov": 46.4,
+      "rollDeg": 9,
+      "durationSec": 1.2,
+      "totalFrames": 72,
+      "charFps": 12,
+      "isSakuga": false,
+      "kaelenMode": "none",
+      "golemMode": "cel_2d",
+      "colorPreset": "morning_plaza_tension",
+      "satsuei": { "incidentStrength": 0.18, "incidentAngle": 0.6, "incidentPos": [0.22, 0.9], "bokeh": 0.10 },
+      "camera": {
+        "type": "low_angle_push",
+        "tebure": { "amplitude": 0.02, "speed": 2.6 },
+        "from": [-0.3, 0.76, 6.2],
+        "to": [0.0, 0.82, 5.5],
+        "lookFrom": [0.25, 1.80, -0.4],
+        "lookTo": [0.3, 1.88, -0.4]
+      },
+      "cast": [
+        { "id": "kaelen_expr_shocked", "x": -1.12, "y": 0.14, "z": 1.8, "scale": 0.82, "rotY": 0.16, "startFrame": 0, "endFrame": 35 },
+        { "id": "kaelen_expr_shout", "x": -1.12, "y": 0.14, "z": 1.8, "scale": 0.82, "rotY": 0.16, "startFrame": 36, "endFrame": 71 }
+      ],
+      "golemKeys": [
+        { "t": 0, "x": 1.05, "y": -0.78, "z": -0.55, "scaleX": 1.24 },
+        { "t": 1.2, "x": 0.96, "y": -0.75, "z": -0.35, "scaleX": 1.28 }
+      ],
+      "props": [
+        { "id": "guild_shield", "x": 0.15, "y": 0.0, "z": 1.1, "rotX": -0.22, "rotY": -0.35, "scale": 0.9 }
+      ],
+      "notes": "28mm Low Angle +12deg Reveal of Detailed Molten Iron Golem + Kaelen Shocked->Shout"
+    },
+    {
+      "cut": "005",
+      "sourceId": "V2_SAKUGA_SMASH_SEQUENCE",
+      "stage": "plaza_v2",
+      "shotType": "ms",
+      "lensPreset": "standard_35",
+      "fov": 37.8,
+      "durationSec": 1.2,
+      "totalFrames": 72,
+      "charFps": 24,
+      "isSakuga": true,
+      "kaelenMode": "sakuga_seq",
+      "seqFps": 3.6,
+      "golemMode": "cel_2d",
+      "colorPreset": "forge_impact_flash",
+      "satsuei": { "incidentStrength": 0.24, "incidentAngle": 0.65, "chroma": 0.0024 },
+      "camera": {
+        "type": "push_in_shake",
+        "from": [-0.25, 1.55, 6.2],
+        "to": [0.15, 1.65, 5.1],
+        "lookFrom": [0.25, 1.45, -0.2],
+        "lookTo": [0.55, 1.65, -0.3],
+        "shake": { "startFrame": 36, "endFrame": 48, "amplitude": 0.18 }
+      },
+      "hitstop": { "startFrame": 36, "endFrame": 42 },
+      "impactInvertFrames": [34, 35],
+      "impactFlash": { "startFrame": 36, "peak": 0.65, "location": [0.75, 1.92, 0.05] },
+      "kaelenKeys": [
+        { "t": 0, "x": -1.15, "y": -0.05, "z": 0.55, "scaleX": 1.0, "scaleY": 1.0 },
+        { "t": 0.32, "x": -0.70, "y": 0.35, "z": 0.40, "scaleX": 1.04, "scaleY": 1.04, "ease": "easeOut" },
+        { "t": 0.58, "x": 0.08, "y": 0.18, "z": 0.25, "scaleX": 1.08, "scaleY": 1.08, "ease": "snap" },
+        { "t": 1.2, "x": -0.20, "y": -0.05, "z": 0.30, "scaleX": 1.0, "scaleY": 1.0, "ease": "easeOut" }
+      ],
+      "golemKeys": [
+        { "t": 0, "x": 1.15, "y": -0.75, "z": -0.45, "scaleX": 1.22 },
+        { "t": 0.58, "x": 1.15, "y": -0.75, "z": -0.45, "scaleX": 1.22 },
+        { "t": 1.05, "x": 1.55, "y": -0.70, "z": -0.65, "rotZ": -0.08, "scaleX": 1.22, "ease": "easeOut" }
+      ],
+      "notes": "35mm Multi-Keyframe Sakuga Smash (4 sequential cel drawings) + 2-frame B/W Impact + Hitstop + Gamen-dou"
+    }
+  ]
+}

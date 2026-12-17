@@ -2,13 +2,14 @@ import { createAnimeEngine } from './core/director.js';
 import { attachFrameApi } from './export/frame-api.js';
 import pilotShotlist from '../shots/act5-pilot.shotlist.json';
 import showcaseShotlist from '../shots/ep01-showcase.shotlist.json';
+import v2BenchmarkShotlist from '../shots/v2-anime-benchmark.shotlist.json';
 import palette from '../bible/palette-tokens.json';
 import colorScript from '../bible/color-script.json';
 
 const params = new URLSearchParams(window.location.search);
 const isRenderMode = params.get('render') === '1';
-const SHOTLISTS = { pilot: pilotShotlist, showcase: showcaseShotlist };
-let activeShotlist = SHOTLISTS[params.get('shotlist')] || pilotShotlist;
+const SHOTLISTS = { pilot: pilotShotlist, showcase: showcaseShotlist, v2_anime: v2BenchmarkShotlist };
+let activeShotlist = SHOTLISTS[params.get('shotlist')] || v2BenchmarkShotlist;
 
 const appEl = document.getElementById('app');
 const canvas = document.getElementById('stage-canvas');
@@ -87,7 +88,8 @@ async function boot() {
   }
 
   if (!isRenderMode && shotlistSelect) {
-    shotlistSelect.value = activeShotlist === showcaseShotlist ? 'showcase' : 'pilot';
+    const matchKey = Object.entries(SHOTLISTS).find(([, v]) => v === activeShotlist)?.[0] || 'v2_anime';
+    shotlistSelect.value = matchKey;
     shotlistSelect.addEventListener('change', async () => {
       if (playing) {
         playing = false;
