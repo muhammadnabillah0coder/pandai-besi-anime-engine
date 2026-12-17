@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { BVHLoader } from 'three/addons/loaders/BVHLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createShiageCelMaterial } from '../shaders/shiage-cel.js';
 import { attachColoredOutlines } from '../shaders/outline.js';
 
@@ -29,7 +30,7 @@ function addJointCap(bone, { r, offset = [0, 0, 0], mat, outlineColor }) {
   return mesh;
 }
 
-export async function createBvhRigActor({ bvhUrl, palette }) {
+export async function createBvhRigActor({ bvhUrl, palette, assetBase = './' }) {
   const loader = new BVHLoader();
   const res = await loader.loadAsync(bvhUrl);
 
@@ -115,15 +116,32 @@ export async function createBvhRigActor({ bvhUrl, palette }) {
     addJointCap(rFore, { r: 0.050, mat: skinMat, outlineColor: p.lineSkin });
     addLimbCapsule(rFore, { rTop: 0.048, rBot: 0.040, len: 0.26, offset: [-0.12, 0, 0], rotZ: Math.PI / 2, mat: skinMat, outlineColor: p.lineSkin });
     addJointCap(rFore, { r: 0.045, offset: [-0.24, 0, 0], mat: skinMat, outlineColor: p.lineSkin });
-    // Forging Hammer gripped at right hand
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.42, 8), apronMat);
-    handle.position.set(-0.25, 0.16, 0);
-    attachColoredOutlines(handle, { lineColor: p.lineCostume, thickness: 0.009 });
-    rFore.add(handle);
-    const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.24), metalMat);
-    hammerHead.position.set(-0.25, 0.38, 0);
-    attachColoredOutlines(hammerHead, { lineColor: p.lineCostume, thickness: 0.011 });
-    rFore.add(hammerHead);
+    // Forging Hammer gripped at right hand: prefer Hunyuan3D-2 GLB, fallback to procedural
+    let attachedGlbHammer = false;
+    try {
+      const hammerGltf = await new GLTFLoader().loadAsync(`${assetBase}props/kaelen_hammer.glb`);
+      const hammerScene = hammerGltf.scene;
+      hammerScene.traverse((child) => {
+        if (!child.isMesh) return;
+        child.material = metalMat;
+      });
+      attachColoredOutlines(hammerScene, { lineColor: p.lineCostume, thickness: 0.011 });
+      hammerScene.position.set(-0.25, -0.06, 0);
+      rFore.add(hammerScene);
+      attachedGlbHammer = true;
+    } catch {
+      attachedGlbHammer = false;
+    }
+    if (!attachedGlbHammer) {
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.42, 8), apronMat);
+      handle.position.set(-0.25, 0.16, 0);
+      attachColoredOutlines(handle, { lineColor: p.lineCostume, thickness: 0.009 });
+      rFore.add(handle);
+      const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.24), metalMat);
+      hammerHead.position.set(-0.25, 0.38, 0);
+      attachColoredOutlines(hammerHead, { lineColor: p.lineCostume, thickness: 0.011 });
+      rFore.add(hammerHead);
+    }
   }
 
   for (const legName of ['LeftUpLeg', 'RightUpLeg']) {

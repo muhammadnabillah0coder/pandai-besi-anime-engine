@@ -185,10 +185,10 @@ export async function createAnimeEngine({
 
   // Glowing Amber Chest Core inside Golem
   const coreMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 20, 16),
+    new THREE.SphereGeometry(0.15, 20, 16),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(golemPal.coreGlow), toneMapped: false })
   );
-  coreMesh.position.set(0, 2.75, 0.36);
+  coreMesh.position.set(0, 2.52, 0.44);
   golemGroup.add(coreMesh);
   scene.add(golemGroup);
 
@@ -226,6 +226,7 @@ export async function createAnimeEngine({
     bvhRigActor = await createBvhRigActor({
       bvhUrl: `${assetBase}motions/kaelen_strike.bvh`,
       palette,
+      assetBase,
     });
     bvhRigActor.root.visible = false;
     scene.add(bvhRigActor.root);
